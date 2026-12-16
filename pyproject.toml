@@ -1,0 +1,17 @@
+[project]
+name = "onlinecinema"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Neyrony",email = "sserebriy@gmail.com"}
+]
+requires-python = "^3.14"
+dependencies = [
+    "fastapi (>=0.168.0,<0.169.0)",
+    "uvicorn (>=0.56.0,<0.57.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
