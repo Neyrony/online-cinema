@@ -24,8 +24,6 @@ dev = [
 ]
 
 [tool.poetry]
-name = "onlinecinema"
-version = "0.1.0"
 package-mode = false
 
 [tool.mypy]
