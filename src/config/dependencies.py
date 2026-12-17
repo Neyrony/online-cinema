@@ -14,9 +14,9 @@ def get_settings() -> CinemaSettings:
 Settings = Annotated[CinemaSettings, Depends(get_settings)]
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db() -> AsyncGenerator[AsyncSession]:
     async with AsyncSessionFactory() as db:
         yield db
 
 
-DBDep = Annotated[AsyncSession, Depends(get_db)]
+SessionDep = Annotated[AsyncSession, Depends(get_db)]
