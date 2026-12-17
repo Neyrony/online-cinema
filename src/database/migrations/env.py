@@ -8,6 +8,14 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from config.settings import settings
 from database.models.base import Base
+from database.models.accounts import (
+    GroupModel,
+    UserModel,
+    ProfileModel,
+    ActivationTokenModel,
+    ResetTokenModel,
+    RefreshTokenModel,
+)  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
