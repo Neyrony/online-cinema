@@ -10,10 +10,52 @@ services:
     env_file:
       - .env
     restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - "./:/app"
     networks:
       - online_cinema_network
+
+  db:
+    image: postgres:16
+    container_name: postgres_db
+    ports:
+      - "5433:5432"
+    env_file:
+      - .env
+    restart: always
+    volumes:
+      - postgres_data:${PGDATA}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - online_cinema_network
+
+  db_admin:
+    image: dpage/pgadmin4
+    container_name: postgres_admin
+    ports:
+      - "3333:80"
+    env_file:
+      - .env
+    volumes:
+      - postgres_admin_data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - online_cinema_network
+
+volumes:
+  postgres_data:
+    driver: local
+  postgres_admin_data:
+    driver: local
 
 networks:
   online_cinema_network:
