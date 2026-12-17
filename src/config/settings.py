@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str
     POSTGRES_HOST: str
     POSTGRES_PORT: int
+    POSTGRES_ECHO: bool = False
 
     model_config = SettingsConfigDict(
         case_sensitive=True,
