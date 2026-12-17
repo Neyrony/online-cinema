@@ -837,6 +837,22 @@ files = [
 ]
 
 [[package]]
+name = "pwdlib"
+version = "0.4.2"
+description = "Modern password hashing for Python"
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "pwdlib-0.4.2-py3-none-any.whl", hash = "sha256:5e03f706382a040a04139f2bbb3378fa964661f8a74e1cec8da34a221c801bcf"},
+    {file = "pwdlib-0.4.2.tar.gz", hash = "sha256:8f74cfd9c602982a9a05240c5b6484e384d732a891fd3c44befba2be9c4a4748"},
+]
+
+[package.extras]
+argon2 = ["argon2-cffi (>=23.1.0)"]
+bcrypt = ["bcrypt (>=4.1.2)"]
+
+[[package]]
 name = "pycodestyle"
 version = "2.15.0"
 description = "Python style guide checker"
@@ -1310,4 +1326,4 @@ standard = ["httptools (>=0.8.0)", "python-dotenv (>=0.13)", "pyyaml (>=5.1)", "
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.14"
-content-hash = "d9c6a41360a36764093704e21a2089d2c611a8c07ecdaebb985db2f5b050fef2"
+content-hash = "33a0de98f6fae8abf32d1a2c87482cdf869cec48a9cbfc769423b8882fcdbdb7"
