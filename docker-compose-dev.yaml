@@ -13,10 +13,28 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
     volumes:
       - "./:/app"
     networks:
       - online_cinema_network
+
+  migrator:
+    build:
+      context: .
+      target: base
+    container_name: alembic_migrator
+    command: alembic upgrade head
+    env_file:
+      - .env
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - online_cinema_network
+
 
   db:
     image: postgres:16
@@ -29,7 +47,7 @@ services:
     volumes:
       - postgres_data:${PGDATA}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 5
