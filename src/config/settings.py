@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     MAILPIT_START_TLS: bool = False
     MAILPIT_USERNAME: str | None = None
     MAILPIT_PASSWORD: str | None = None
+    MAILPIT_FROM_EMAIL: str = "noreply@onlinecinema.com"
 
     model_config = SettingsConfigDict(
         case_sensitive=True,
