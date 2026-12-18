@@ -82,7 +82,11 @@ class UserModel(Base):
         return validate_email_correctness(raw_email=value)
 
     def __repr__(self) -> str:
-        return f"<UserModel(id={self.id!r}, email={self.email!r}, is_active={self.is_active!r})>"
+        return (
+            f"<UserModel(id={self.id!r}, "
+            f"email={self.email!r}, "
+            f"is_active={self.is_active!r})>"
+        )
 
 
 class ProfileModel(Base):
@@ -127,7 +131,11 @@ class ActivationTokenModel(TokenBaseModel):
     )
 
     def __repr__(self) -> str:
-        return f"<ActivationTokenModel(id={self.id!r}, user_id={self.user_id!r}, expires_at={self.expires_at!r})>"
+        return (
+            f"<ActivationTokenModel(id={self.id!r}, "
+            f"user_id={self.user_id!r}, "
+            f"expires_at={self.expires_at!r})>"
+        )
 
 
 class ResetTokenModel(TokenBaseModel):
@@ -142,7 +150,11 @@ class ResetTokenModel(TokenBaseModel):
     )
 
     def __repr__(self) -> str:
-        return f"<ResetTokenModel(id={self.id!r}, user_id={self.user_id!r}, expires_at={self.expires_at!r})>"
+        return (
+            f"<ResetTokenModel(id={self.id!r}, "
+            f"user_id={self.user_id!r}, "
+            f"expires_at={self.expires_at!r})>"
+        )
 
 
 class RefreshTokenModel(TokenBaseModel):
@@ -156,4 +168,8 @@ class RefreshTokenModel(TokenBaseModel):
     )
 
     def __repr__(self) -> str:
-        return f"<RefreshTokenModel(id={self.id!r}, user_id={self.user_id!r}, expires_at={self.expires_at!r})>"
+        return (
+            f"<RefreshTokenModel(id={self.id!r}, "
+            f"user_id={self.user_id!r}, "
+            f"expires_at={self.expires_at!r})>"
+        )
