@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
     POSTGRES_HOST: str
-    POSTGRES_PORT: int
+    POSTGRES_PORT: int = 5432
     POSTGRES_ECHO: bool = False
 
     JWT_ACCESS_SECRET_KEY: str
@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    MAILPIT_HOST: str
+    MAILPIT_PORT: int = 1025
+    MAILPIT_START_TLS: bool = False
+    MAILPIT_USERNAME: str | None = None
+    MAILPIT_PASSWORD: str | None = None
 
     model_config = SettingsConfigDict(
         case_sensitive=True,
