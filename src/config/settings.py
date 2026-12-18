@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     MAILPIT_PASSWORD: str | None = None
     MAILPIT_FROM_EMAIL: str = "noreply@onlinecinema.com"
 
+    S3_ENDPOINT_URL: str
+    S3_PUBLIC_URL: str
+    S3_ACCESS_KEY: str
+    S3_SECRET_KEY: str
+    S3_BUCKET_NAME: str
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         extra="ignore",
