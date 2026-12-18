@@ -5,8 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import Settings as CinemaSettings, settings
 from database.session import AsyncSession as AsyncSessionFactory
+from notifications.emails import email_sender
+from notifications.interface import EmailSenderInterface
 from security.interface import JWTManagerInterface
-from security.jwt_manager import JWTManager, jwt_manager
+from security.jwt_manager import jwt_manager
 
 
 def get_settings() -> CinemaSettings:
@@ -29,3 +31,10 @@ def get_jwt_manager() -> JWTManagerInterface:
 
 
 JWTManagerDep = Annotated[JWTManagerInterface, Depends(get_jwt_manager)]
+
+
+def get_email_sender() -> EmailSenderInterface:
+    return email_sender
+
+
+EmailSenderDep = Annotated[EmailSenderInterface, Depends(get_email_sender)]
