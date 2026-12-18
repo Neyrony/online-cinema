@@ -73,3 +73,6 @@ class JWTManager(JWTManagerInterface):
             return payload
         except jwt.InvalidTokenError:
             return None
+
+
+jwt_manager = JWTManager()
