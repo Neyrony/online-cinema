@@ -84,7 +84,7 @@ services:
     volumes:
       - mailpit_data:${MAILPIT_DATA_DIR}
     healthcheck:
-      test: [ "CMD", "mailpit", "readyz" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8025/api/v1/info >/dev/null || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 5
