@@ -3,7 +3,7 @@ services:
     build:
       context: .
       target: base
-    container_name: fastapi-backend
+    container_name: fastapi_backend
     command: uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
     ports:
       - "8000:8000"
@@ -17,6 +17,8 @@ services:
         condition: service_completed_successfully
       mailpit:
         condition: service_healthy
+      s3_mc:
+        condition: service_completed_successfully
     volumes:
       - "./:/app"
     networks:
@@ -89,6 +91,40 @@ services:
     networks:
       - online_cinema_network
 
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    container_name: s3_rustfs
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY}
+      - RUSTFS_SECRET_KEY=${S3_SECRET_KEY}
+    healthcheck:
+      test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - s3_data:/data
+    networks:
+      - online_cinema_network
+
+  s3_mc:
+    image: rustfs/rc:latest
+    container_name: s3_rustfs_rc
+    entrypoint: >
+      sh -c "
+      rc alias set myrustfs http://s3:9000 ${S3_ACCESS_KEY} ${S3_SECRET_KEY} &&
+      rc bucket create --ignore-existing myrustfs/${S3_BUCKET_NAME} &&
+      rc bucket anonymous set download myrustfs/${S3_BUCKET_NAME}
+      "
+    depends_on:
+      s3:
+        condition: service_healthy
+    networks:
+      - online_cinema_network
 
 volumes:
   postgres_data:
@@ -96,6 +132,8 @@ volumes:
   postgres_admin_data:
     driver: local
   mailpit_data:
+    driver: local
+  s3_data:
     driver: local
 
 networks:
