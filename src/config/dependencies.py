@@ -9,6 +9,8 @@ from notifications.emails import email_sender
 from notifications.interface import EmailSenderInterface
 from security.interface import JWTManagerInterface
 from security.jwt_manager import jwt_manager
+from storages.interface import S3StorageClientInterface
+from storages.s3 import s3_storage
 
 
 def get_settings() -> CinemaSettings:
@@ -38,3 +40,10 @@ def get_email_sender() -> EmailSenderInterface:
 
 
 EmailSenderDep = Annotated[EmailSenderInterface, Depends(get_email_sender)]
+
+
+def get_s3() -> S3StorageClientInterface:
+    return s3_storage
+
+
+S3Dep = Annotated[S3StorageClientInterface, Depends(get_s3)]
