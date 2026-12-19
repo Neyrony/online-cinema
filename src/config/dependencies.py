@@ -4,9 +4,11 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import Settings as CinemaSettings, settings
+from database.models.accounts import UserModel
 from database.session import AsyncSession as AsyncSessionFactory
 from notifications.emails import email_sender
 from notifications.interface import EmailSenderInterface
+from permissions.users import get_active_user_http, get_current_user_http
 from security.interface import JWTManagerInterface
 from security.jwt_manager import jwt_manager
 from storages.interface import S3StorageClientInterface
@@ -47,3 +49,6 @@ def get_s3() -> S3StorageClientInterface:
 
 
 S3Dep = Annotated[S3StorageClientInterface, Depends(get_s3)]
+
+UserHTTPDep = Annotated[UserModel, Depends(get_current_user_http)]
+ActiveUserHTTPDep = Annotated[UserModel, Depends(get_active_user_http)]
