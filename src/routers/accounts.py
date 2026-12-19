@@ -3,12 +3,13 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Request, status, HTTPException
 
-from config.dependencies import SessionDep, EmailSenderDep
+from config.dependencies import SessionDep, EmailSenderDep, JWTManagerDep
 from crud.accounts.tokens import (
     create_activate_token,
     get_activation_token_by_value,
     delete_activation_token,
     get_activation_token_by_user,
+    create_refresh_token,
 )
 from crud.accounts.users import (
     create_user,
@@ -18,8 +19,8 @@ from crud.accounts.users import (
     set_user_active,
 )
 from database.enums.accounts import UserGroupEnum
-from schemas.accounts.tokens import ActivationToken
-from schemas.accounts.users import UserCreate, UserResponse, UserBase
+from schemas.accounts.tokens import ActivationToken, JWTokens
+from schemas.accounts.users import UserCreate, UserResponse, UserBase, UserLogin
 from schemas.base import MessageResponse
 
 router = APIRouter()
@@ -162,6 +163,42 @@ async def resend_activation(
     }
 
 
-@router.post("/login/")
-def login(db: SessionDep):
-    pass
+@router.post(
+    "/login/",
+    response_model=JWTokens,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            401: {"description": "Incorrect email or password"},
+            403: {"description": "User is not active"},
+        }
+    ),
+)
+async def login(db: SessionDep, user_data: UserLogin, jwt_manager: JWTManagerDep):
+    user = await find_user_by_email(db=db, email=user_data.email)
+
+    if not user or not user.verify_password(user_data.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="User is not active"
+        )
+
+    access_token = jwt_manager.create_access_token(data={"sub": user.email})
+    refresh_token_data = jwt_manager.create_refresh_token(data={"sub": user.email})
+
+    await create_refresh_token(
+        db=db,
+        jti=refresh_token_data["jti"],
+        user_id=user.id,
+        expires_at=refresh_token_data["exp"],
+    )
+
+    await db.commit()
+
+    return JWTokens(
+        access_token=access_token, refresh_token=refresh_token_data["encoded_jwt"]
+    )
