@@ -5,6 +5,7 @@ import jwt
 
 from config.settings import settings
 from security.interface import JWTManagerInterface
+from security.types import RefreshTokenPayload
 
 
 class JWTManager(JWTManagerInterface):
@@ -30,7 +31,7 @@ class JWTManager(JWTManagerInterface):
         )
         return encoded_jwt
 
-    def create_refresh_token(self, data: dict) -> dict[str, str | datetime.datetime]:
+    def create_refresh_token(self, data: dict) -> RefreshTokenPayload:
         to_encode = data.copy()
         jti = str(uuid.uuid4())
         exp = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
@@ -48,7 +49,7 @@ class JWTManager(JWTManagerInterface):
         encoded_jwt = jwt.encode(
             to_encode, self._refresh_secret_key, algorithm=self.algorithm
         )
-        return {"encoded_jwt": encoded_jwt, "jti": jti, "exp": exp}
+        return RefreshTokenPayload(encoded_jwt=encoded_jwt, jti=jti, exp=exp)
 
     def decode_access_token(self, token: str) -> dict | None:
         try:

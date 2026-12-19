@@ -1,5 +1,6 @@
-import datetime
 from abc import ABC, abstractmethod
+
+from security.types import RefreshTokenPayload
 
 
 class JWTManagerInterface(ABC):
@@ -18,7 +19,7 @@ class JWTManagerInterface(ABC):
         pass
 
     @abstractmethod
-    def create_refresh_token(self, data: dict) -> dict[str, str | datetime.datetime]:
+    def create_refresh_token(self, data: dict) -> RefreshTokenPayload:
         """Create a signed JWT refresh token with a unique ``jti`` and expiry time.
 
         Args:
