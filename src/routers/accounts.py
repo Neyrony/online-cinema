@@ -13,9 +13,9 @@ from crud.accounts.tokens import (
 )
 from crud.accounts.users import (
     create_user,
-    find_user_by_email,
+    get_user_by_email,
     get_user_group_by_name,
-    find_user_by_id,
+    get_user_by_id,
     set_user_active,
 )
 from database.enums.accounts import UserGroupEnum
@@ -44,7 +44,7 @@ async def register(
     background_task: BackgroundTasks,
     email_sender: EmailSenderDep,
 ):
-    if await find_user_by_email(db, user_data.email):
+    if await get_user_by_email(db, user_data.email):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
         )
@@ -104,7 +104,7 @@ async def activate_account(
     if token.expires_at < datetime.now(timezone.utc):
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="Token is expired")
 
-    user = await find_user_by_id(db=db, user_id=token.user_id)
+    user = await get_user_by_id(db=db, user_id=token.user_id)
 
     if user is None or user.is_active:
         raise HTTPException(
@@ -136,7 +136,7 @@ async def resend_activation(
     background_task: BackgroundTasks,
     email_sender: EmailSenderDep,
 ):
-    user = await find_user_by_email(db, user_data.email)
+    user = await get_user_by_email(db, user_data.email)
 
     if user is not None and not user.is_active:
         activation_token = await get_activation_token_by_user(db=db, user_id=user.id)
@@ -174,7 +174,7 @@ async def resend_activation(
     ),
 )
 async def login(db: SessionDep, user_data: UserLogin, jwt_manager: JWTManagerDep):
-    user = await find_user_by_email(db=db, email=user_data.email)
+    user = await get_user_by_email(db=db, email=user_data.email)
 
     if not user or not user.verify_password(user_data.password):
         raise HTTPException(
