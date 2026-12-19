@@ -1,5 +1,6 @@
 from datetime import datetime, timezone, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import settings
@@ -17,3 +18,18 @@ async def create_activate_token(db: AsyncSession, user_id: int):
     await db.flush()
 
     return activation_token
+
+
+async def get_activation_token_by_value(
+    db: AsyncSession, token_value: str
+) -> ActivationTokenModel | None:
+    return await db.scalar(
+        select(ActivationTokenModel).where(ActivationTokenModel.token == token_value)
+    )
+
+
+async def delete_activation_token(
+    db: AsyncSession, token: ActivationTokenModel
+) -> None:
+    await db.delete(token)
+    await db.flush()
