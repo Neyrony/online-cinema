@@ -1,13 +1,12 @@
 from fastapi import FastAPI
 
-app = FastAPI()
+from lifespan import lifespan
 
+app = FastAPI(
+    title="Online cinema",
+    description="REST API for an online cinema platform with authentication, movie browsing, cart, orders, and payments.",
+    version="1.0.0",
+    lifespan=lifespan,
+)
 
-@app.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-
-@app.get("/hello/{name}")
-async def say_hello(name: str):
-    return {"message": f"Hello {name}"}
+api_version_prefix = "/api/v1"
