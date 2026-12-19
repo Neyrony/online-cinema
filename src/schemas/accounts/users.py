@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator, Field
 
 from validation.accounts import validate_password_strength
 
@@ -15,6 +15,10 @@ class UserCreate(UserBase):
     def check_password(cls, password: str) -> str:
         validate_password_strength(password)
         return password
+
+
+class UserLogin(UserBase):
+    password: str = Field(min_length=1)
 
 
 class UserResponse(UserBase):
