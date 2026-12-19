@@ -52,3 +52,18 @@ async def create_refresh_token(
     await db.flush()
 
     return refresh_token
+
+
+async def get_refresh_token_by_jti(
+    db: AsyncSession, jti: str
+) -> RefreshTokenModel | None:
+    return await db.scalar(
+        select(RefreshTokenModel).where(RefreshTokenModel.jti == jti)
+    )
+
+
+async def delete_refresh_token(
+    db: AsyncSession, refresh_token: RefreshTokenModel
+) -> None:
+    await db.delete(refresh_token)
+    await db.flush()
