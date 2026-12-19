@@ -260,3 +260,62 @@ async def logout_all(db: SessionDep, current_user: ActiveUserHTTPDep):
     await db.commit()
 
     return {"message": "You have successfully logged out from all your devices"}
+
+
+@router.post(
+    "/token/refresh/",
+    response_model=JWTokens,
+    responses=dict[int | str, dict[str, Any]](
+        {401: {"description": "Incorrect refresh token"}}
+    ),
+)
+async def refresh_token(
+    db: SessionDep, refresh_token_data: RefreshToken, jwt_manager: JWTManagerDep
+):
+    token_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect refresh token"
+    )
+    refresh_token_payload = jwt_manager.decode_refresh_token(
+        refresh_token_data.refresh_token
+    )
+
+    if not refresh_token_payload:
+        raise token_exc
+
+    jti = refresh_token_payload.get("jti")
+    if not isinstance(jti, str):
+        raise token_exc
+
+    email = refresh_token_payload.get("sub")
+
+    if not isinstance(email, str):
+        raise token_exc
+
+    user = await get_user_by_email(db=db, email=email)
+
+    if not user or not user.is_active:
+        raise token_exc
+
+    refresh_token_model = await get_refresh_token_by_jti(db=db, jti=jti)
+
+    if not refresh_token_model or refresh_token_model.user_id != user.id:
+        raise token_exc
+
+    await delete_refresh_token(db=db, refresh_token=refresh_token_model)
+
+    new_access_token = jwt_manager.create_access_token({"sub": user.email})
+    new_refresh_token_data = jwt_manager.create_refresh_token({"sub": user.email})
+
+    await create_refresh_token(
+        db=db,
+        jti=new_refresh_token_data["jti"],
+        user_id=user.id,
+        expires_at=new_refresh_token_data["exp"],
+    )
+
+    await db.commit()
+
+    return JWTokens(
+        access_token=new_access_token,
+        refresh_token=new_refresh_token_data["encoded_jwt"],
+    )
