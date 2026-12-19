@@ -16,6 +16,7 @@ from crud.accounts.tokens import (
     create_refresh_token,
     get_refresh_token_by_jti,
     delete_refresh_token,
+    delete_all_user_refresh_tokens,
 )
 from crud.accounts.users import (
     create_user,
@@ -251,3 +252,11 @@ async def logout(
     await db.commit()
 
     return {"message": "You have successfully logged out"}
+
+
+@router.post("/logout-all/", response_model=MessageResponse)
+async def logout_all(db: SessionDep, current_user: ActiveUserHTTPDep):
+    await delete_all_user_refresh_tokens(db=db, user_id=current_user.id)
+    await db.commit()
+
+    return {"message": "You have successfully logged out from all your devices"}
