@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     S3_SECRET_KEY: str
     S3_BUCKET_NAME: str
 
+    ACTIVATION_TOKEN_EXPIRE_DAYS: int
+    RESET_PASSWORD_TOKEN_EXPIRE_MINUTES: int
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         extra="ignore",
