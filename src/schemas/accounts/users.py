@@ -1,0 +1,23 @@
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+
+from validation.accounts import validate_password_strength
+
+
+class UserBase(BaseModel):
+    email: EmailStr
+
+
+class UserCreate(UserBase):
+    password: str
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def check_password(cls, password: str) -> str:
+        validate_password_strength(password)
+        return password
+
+
+class UserResponse(UserBase):
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)
