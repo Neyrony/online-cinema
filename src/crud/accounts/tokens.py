@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import settings
@@ -67,3 +67,7 @@ async def delete_refresh_token(
 ) -> None:
     await db.delete(refresh_token)
     await db.flush()
+
+
+async def delete_all_user_refresh_tokens(db: AsyncSession, user_id: int) -> None:
+    await db.execute(delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id))
