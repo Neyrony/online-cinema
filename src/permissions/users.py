@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -39,8 +41,14 @@ async def get_current_user_http(
     return user
 
 
+UserHTTPDep = Annotated[UserModel, Depends(get_current_user_http)]
+
+
 async def get_active_user_http(user: UserModel = Depends(get_current_user_http)):
     if not user.is_active:
         raise HTTPException(status_code=403, detail="User is inactive")
 
     return user
+
+
+ActiveUserHTTPDep = Annotated[UserModel, Depends(get_active_user_http)]

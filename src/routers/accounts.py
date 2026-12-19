@@ -7,7 +7,6 @@ from config.dependencies import (
     SessionDep,
     EmailSenderDep,
     JWTManagerDep,
-    ActiveUserHTTPDep,
 )
 from crud.accounts.tokens import (
     create_activate_token,
@@ -26,6 +25,7 @@ from crud.accounts.users import (
     set_user_active,
 )
 from database.enums.accounts import UserGroupEnum
+from permissions.users import ActiveUserHTTPDep
 from schemas.accounts.tokens import ActivationToken, JWTokens, RefreshToken
 from schemas.accounts.users import UserCreate, UserResponse, UserBase, UserLogin
 from schemas.base import MessageResponse
