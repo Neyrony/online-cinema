@@ -13,5 +13,5 @@ app = FastAPI(
 api_version_prefix = "/api/v1"
 
 app.include_router(
-    account_router, prefix=f"{api_version_prefix}/account", tags=["accounts"]
+    account_router, prefix=f"{api_version_prefix}/accounts", tags=["accounts"]
 )
