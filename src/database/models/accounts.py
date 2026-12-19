@@ -161,7 +161,7 @@ class RefreshTokenModel(TokenBaseModel):
     __tablename__ = "refresh_tokens"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    token: Mapped[str] = mapped_column(Uuid(as_uuid=False), unique=True, index=True)
+    jti: Mapped[str] = mapped_column(Uuid(as_uuid=False), unique=True, index=True)
 
     user: Mapped["UserModel"] = relationship(
         back_populates="refresh_tokens", lazy="raise"
