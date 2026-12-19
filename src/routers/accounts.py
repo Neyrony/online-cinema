@@ -8,6 +8,7 @@ from crud.accounts.tokens import (
     create_activate_token,
     get_activation_token_by_value,
     delete_activation_token,
+    get_activation_token_by_user,
 )
 from crud.accounts.users import (
     create_user,
@@ -18,7 +19,7 @@ from crud.accounts.users import (
 )
 from database.enums.accounts import UserGroupEnum
 from schemas.accounts.tokens import ActivationToken
-from schemas.accounts.users import UserCreate, UserResponse
+from schemas.accounts.users import UserCreate, UserResponse, UserBase
 from schemas.base import MessageResponse
 
 router = APIRouter()
@@ -121,6 +122,44 @@ async def activate_account(
     )
 
     return {"message": "User has been successfully activated."}
+
+
+@router.post(
+    "/resend-activation/",
+    response_model=MessageResponse,
+)
+async def resend_activation(
+    db: SessionDep,
+    user_data: UserBase,
+    request: Request,
+    background_task: BackgroundTasks,
+    email_sender: EmailSenderDep,
+):
+    user = await find_user_by_email(db, user_data.email)
+
+    if user is not None and not user.is_active:
+        activation_token = await get_activation_token_by_user(db=db, user_id=user.id)
+
+        if activation_token:
+            await delete_activation_token(db=db, token=activation_token)
+
+        activation_token = await create_activate_token(db=db, user_id=user.id)
+
+        await db.commit()
+
+        background_task.add_task(
+            email_sender.send_activation_email_request,
+            user.email,
+            str(
+                request.url_for("activate_account").include_query_params(
+                    token=activation_token.token
+                )
+            ),
+        )
+
+    return {
+        "message": "If the account exists and is not active, a new activation email has been sent."
+    }
 
 
 @router.post("/login/")
