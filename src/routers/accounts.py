@@ -1,11 +1,23 @@
+from datetime import timezone, datetime
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Request, status, HTTPException
 
 from config.dependencies import SessionDep, EmailSenderDep
-from crud.accounts.tokens import create_activate_token
-from crud.accounts.users import create_user, find_user_by_email, get_user_group_by_name
+from crud.accounts.tokens import (
+    create_activate_token,
+    get_activation_token_by_value,
+    delete_activation_token,
+)
+from crud.accounts.users import (
+    create_user,
+    find_user_by_email,
+    get_user_group_by_name,
+    find_user_by_id,
+    set_user_active,
+)
 from database.enums.accounts import UserGroupEnum
+from schemas.accounts.tokens import ActivationToken
 from schemas.accounts.users import UserCreate, UserResponse
 
 router = APIRouter()
@@ -61,6 +73,54 @@ async def register(
     return user
 
 
-@router.post("/activate/")
-async def activate_account(db: SessionDep):
+@router.post(
+    "/activate/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {"description": "Token not found"},
+            409: {"description": "User is already active"},
+            410: {"description": "Token is expired"},
+        }
+    ),
+)
+async def activate_account(
+    db: SessionDep,
+    token_data: ActivationToken,
+    request: Request,
+    background_task: BackgroundTasks,
+    email_sender: EmailSenderDep,
+):
+    token = await get_activation_token_by_value(db=db, token_value=token_data.token)
+
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Token is not valid"
+        )
+
+    if token.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Token is expired")
+
+    user = await find_user_by_id(db=db, user_id=token.user_id)
+
+    if user is None or user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="User is already active"
+        )
+
+    user = await set_user_active(db=db, user=user)
+    await delete_activation_token(db=db, token=token)
+
+    await db.commit()
+
+    background_task.add_task(
+        email_sender.send_activation_email_completed,
+        user.email,
+        str(request.url_for("login")),
+    )
+
+
+@router.post("/login/")
+def login(db: SessionDep):
     pass
