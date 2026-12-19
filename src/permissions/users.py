@@ -1,0 +1,46 @@
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+from config.dependencies import JWTManagerDep, SessionDep
+from crud.accounts.users import get_user_by_email
+from database.models.accounts import UserModel
+
+bearer_schema = HTTPBearer()
+
+
+async def get_current_user_http(
+    jwt_manager: JWTManagerDep,
+    db: SessionDep,
+    token: HTTPAuthorizationCredentials = Depends(bearer_schema),
+) -> UserModel:
+    payload = jwt_manager.decode_access_token(token.credentials)
+    token_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Token is invalid",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if payload is None:
+        raise token_exc
+
+    email = payload.get("sub")
+
+    if not isinstance(email, str):
+        raise token_exc
+
+    user = await get_user_by_email(
+        db=db,
+        email=email,
+    )
+
+    if user is None:
+        raise token_exc
+
+    return user
+
+
+async def get_active_user_http(user: UserModel = Depends(get_current_user_http)):
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="User is inactive")
+
+    return user
