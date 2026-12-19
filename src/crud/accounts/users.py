@@ -18,8 +18,19 @@ async def create_user(
     return user
 
 
+async def find_user_by_id(db: AsyncSession, user_id: int) -> UserModel | None:
+    return await db.get(UserModel, user_id)
+
+
 async def find_user_by_email(db: AsyncSession, email: str) -> UserModel | None:
     return await db.scalar(select(UserModel).where(UserModel.email == email))
+
+
+async def set_user_active(db: AsyncSession, user: UserModel) -> UserModel:
+    user.is_active = True
+    await db.flush()
+
+    return user
 
 
 async def create_user_group(db: AsyncSession, name: UserGroupEnum) -> GroupModel:
