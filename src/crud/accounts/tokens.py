@@ -28,6 +28,14 @@ async def get_activation_token_by_value(
     )
 
 
+async def get_activation_token_by_user(
+    db: AsyncSession, user_id: int
+) -> ActivationTokenModel | None:
+    return await db.scalar(
+        select(ActivationTokenModel).where(ActivationTokenModel.user_id == user_id)
+    )
+
+
 async def delete_activation_token(
     db: AsyncSession, token: ActivationTokenModel
 ) -> None:
