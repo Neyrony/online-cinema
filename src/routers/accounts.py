@@ -3,13 +3,20 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Request, status, HTTPException
 
-from config.dependencies import SessionDep, EmailSenderDep, JWTManagerDep
+from config.dependencies import (
+    SessionDep,
+    EmailSenderDep,
+    JWTManagerDep,
+    ActiveUserHTTPDep,
+)
 from crud.accounts.tokens import (
     create_activate_token,
     get_activation_token_by_value,
     delete_activation_token,
     get_activation_token_by_user,
     create_refresh_token,
+    get_refresh_token_by_jti,
+    delete_refresh_token,
 )
 from crud.accounts.users import (
     create_user,
@@ -19,7 +26,7 @@ from crud.accounts.users import (
     set_user_active,
 )
 from database.enums.accounts import UserGroupEnum
-from schemas.accounts.tokens import ActivationToken, JWTokens
+from schemas.accounts.tokens import ActivationToken, JWTokens, RefreshToken
 from schemas.accounts.users import UserCreate, UserResponse, UserBase, UserLogin
 from schemas.base import MessageResponse
 
@@ -202,3 +209,45 @@ async def login(db: SessionDep, user_data: UserLogin, jwt_manager: JWTManagerDep
     return JWTokens(
         access_token=access_token, refresh_token=refresh_token_data["encoded_jwt"]
     )
+
+
+@router.post(
+    "/logout/",
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {401: {"description": "Incorrect refresh token"}}
+    ),
+)
+async def logout(
+    db: SessionDep,
+    current_user: ActiveUserHTTPDep,
+    refresh_token_data: RefreshToken,
+    jwt_manager: JWTManagerDep,
+):
+    token_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect refresh token"
+    )
+    refresh_token_payload = jwt_manager.decode_refresh_token(
+        refresh_token_data.refresh_token
+    )
+
+    if not refresh_token_payload:
+        raise token_exc
+
+    jti = refresh_token_payload.get("jti")
+    if not isinstance(jti, str):
+        raise token_exc
+
+    refresh_token = await get_refresh_token_by_jti(db=db, jti=jti)
+
+    if not refresh_token:
+        raise token_exc
+
+    if refresh_token.user_id != current_user.id:
+        raise token_exc
+
+    await delete_refresh_token(db=db, refresh_token=refresh_token)
+
+    await db.commit()
+
+    return {"message": "You have successfully logged out"}
