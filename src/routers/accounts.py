@@ -19,6 +19,7 @@ from crud.accounts.users import (
 from database.enums.accounts import UserGroupEnum
 from schemas.accounts.tokens import ActivationToken
 from schemas.accounts.users import UserCreate, UserResponse
+from schemas.base import MessageResponse
 
 router = APIRouter()
 
@@ -75,8 +76,7 @@ async def register(
 
 @router.post(
     "/activate/",
-    status_code=status.HTTP_204_NO_CONTENT,
-    response_model=None,
+    response_model=MessageResponse,
     responses=dict[int | str, dict[str, Any]](
         {
             400: {"description": "Token not found"},
@@ -119,6 +119,8 @@ async def activate_account(
         user.email,
         str(request.url_for("login")),
     )
+
+    return {"message": "User has been successfully activated."}
 
 
 @router.post("/login/")
