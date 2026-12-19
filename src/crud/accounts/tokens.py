@@ -70,4 +70,6 @@ async def delete_refresh_token(
 
 
 async def delete_all_user_refresh_tokens(db: AsyncSession, user_id: int) -> None:
-    await db.execute(delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id))
+    await db.execute(
+        delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
+    )

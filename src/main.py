@@ -5,7 +5,8 @@ from routers.accounts import router as account_router
 
 app = FastAPI(
     title="Online cinema",
-    description="REST API for an online cinema platform with authentication, movie browsing, cart, orders, and payments.",
+    description="REST API for an online cinema platform with "
+    "authentication, movie browsing, cart, orders, and payments.",
     version="1.0.0",
     lifespan=lifespan,
 )

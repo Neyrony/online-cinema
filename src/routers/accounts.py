@@ -167,7 +167,8 @@ async def resend_activation(
         )
 
     return {
-        "message": "If the account exists and is not active, a new activation email has been sent."
+        "message": "If the account exists and is not active, "
+        "a new activation email has been sent."
     }
 
 
