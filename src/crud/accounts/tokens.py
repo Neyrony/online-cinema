@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import settings
-from database.models.accounts import ActivationTokenModel
+from database.models.accounts import ActivationTokenModel, RefreshTokenModel
 
 
 async def create_activate_token(db: AsyncSession, user_id: int):
@@ -41,3 +41,14 @@ async def delete_activation_token(
 ) -> None:
     await db.delete(token)
     await db.flush()
+
+
+async def create_refresh_token(
+    db: AsyncSession, jti: str, user_id: int, expires_at: datetime
+):
+    refresh_token = RefreshTokenModel(jti=jti, user_id=user_id, expires_at=expires_at)
+
+    db.add(refresh_token)
+    await db.flush()
+
+    return refresh_token
