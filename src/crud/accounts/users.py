@@ -2,7 +2,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.enums.accounts import UserGroupEnum
-from database.models.accounts import GroupModel
+from database.models.accounts import GroupModel, UserModel
+from schemas.accounts.users import UserCreate
+
+
+async def create_user(
+    db: AsyncSession, user_data: UserCreate, group_id: int
+) -> UserModel:
+    user = UserModel(**user_data.model_dump(), group_id=group_id)
+
+    db.add(user)
+    await db.flush()
+    await db.refresh(user)
+
+    return user
+
+
+async def find_user_by_email(db: AsyncSession, email: str) -> UserModel | None:
+    return await db.scalar(select(UserModel).where(UserModel.email == email))
 
 
 async def create_user_group(db: AsyncSession, name: UserGroupEnum) -> GroupModel:
