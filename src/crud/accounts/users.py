@@ -33,7 +33,9 @@ async def set_user_active(db: AsyncSession, user: UserModel) -> UserModel:
     return user
 
 
-async def change_user_password(db: AsyncSession, user: UserModel, new_password: str) -> UserModel:
+async def change_user_password(
+    db: AsyncSession, user: UserModel, new_password: str
+) -> UserModel:
     user.password = new_password
     await db.flush()
 
@@ -53,6 +55,10 @@ async def get_user_group_by_name(
     db: AsyncSession, name: UserGroupEnum
 ) -> GroupModel | None:
     return await db.scalar(select(GroupModel).where(GroupModel.name == name))
+
+
+async def get_user_group_by_id(db: AsyncSession, group_id: int) -> GroupModel | None:
+    return await db.get(GroupModel, group_id)
 
 
 async def get_or_create_user_group(db: AsyncSession, name: UserGroupEnum) -> GroupModel:
