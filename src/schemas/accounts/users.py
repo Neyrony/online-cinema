@@ -1,6 +1,22 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator, Field
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    ConfigDict,
+    Field,
+    AfterValidator,
+)
 
 from validation.accounts import validate_password_strength
+
+
+def check_password(password: str) -> str:
+    validate_password_strength(password)
+    return password
+
+
+StrongPassword = Annotated[str, AfterValidator(check_password)]
 
 
 class UserBase(BaseModel):
@@ -8,13 +24,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
-
-    @field_validator("password", mode="after")
-    @classmethod
-    def check_password(cls, password: str) -> str:
-        validate_password_strength(password)
-        return password
+    password: StrongPassword
 
 
 class UserLogin(UserBase):
@@ -29,10 +39,9 @@ class UserResponse(UserBase):
 
 class UserResetPassword(BaseModel):
     token: str = Field(min_length=1)
-    new_password: str
+    new_password: StrongPassword
 
-    @field_validator("new_password", mode="after")
-    @classmethod
-    def check_password(cls, password: str) -> str:
-        validate_password_strength(password)
-        return password
+
+class UserChangePassword(BaseModel):
+    old_password: str = Field(min_length=1)
+    new_password: StrongPassword
