@@ -1,3 +1,4 @@
+import math
 from datetime import timezone, datetime
 from typing import Any, Annotated
 
@@ -43,10 +44,13 @@ from crud.accounts.users import (
     get_user_by_id,
     set_user_active,
     change_user_password,
+    get_amount_of_user,
+    get_users_with_pagination,
 )
 from database.enums.accounts import UserGroupEnum
 from exceptions.storages import StorageError, FileTooLargeError, InvalidFileTypeError
-from permissions.users import ActiveUserHTTPDep
+from pagination import PaginationDep
+from permissions.users import ActiveUserHTTPDep, AdminUserHTTPDep
 from schemas.accounts.profiles import (
     ProfileInfo,
     ProfileUpdateWithoutAvatar,
@@ -60,6 +64,7 @@ from schemas.accounts.users import (
     UserResetPassword,
     UserChangePassword,
     UserInfo,
+    PaginatedUserDetailed,
 )
 from schemas.base import MessageResponse
 
@@ -532,3 +537,54 @@ async def partially_update_profile(
     await db.commit()
 
     return profile
+
+
+@router.get(
+    "/admin/users/",
+    response_model=PaginatedUserDetailed,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "No users found"},
+        }
+    ),
+    dependencies=[AdminUserHTTPDep],
+)
+async def all_users(db: SessionDep, pagination: PaginationDep, request: Request):
+    users_paginated = await get_users_with_pagination(
+        db=db,
+        skip=(pagination.page - 1) * pagination.per_page,
+        limit=pagination.per_page,
+    )
+
+    if len(users_paginated) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No users found"
+        )
+
+    total_users = await get_amount_of_user(db=db)
+    total_pages = math.ceil(total_users / pagination.per_page)
+
+    prev_page = None
+    next_page = None
+
+    if pagination.page - 1 > 0:
+        prev_page = str(
+            request.url_for("all_users").include_query_params(
+                page=pagination.page - 1, per_page=pagination.per_page
+            )
+        )
+
+    if pagination.page + 1 <= total_pages:
+        next_page = str(
+            request.url_for("all_users").include_query_params(
+                page=pagination.page + 1, per_page=pagination.per_page
+            )
+        )
+
+    return PaginatedUserDetailed(
+        users=users_paginated,  # type: ignore[arg-type]
+        prev_page=prev_page,
+        next_page=next_page,
+        total_pages=total_pages,
+        total_items=total_users,
+    )
