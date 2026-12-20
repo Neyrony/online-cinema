@@ -39,6 +39,7 @@ from schemas.accounts.users import (
     UserBase,
     UserLogin,
     UserResetPassword,
+    UserChangePassword,
 )
 from schemas.base import MessageResponse
 
@@ -410,3 +411,38 @@ async def password_reset_completed(
     )
 
     return {"message": "Password has been successfully reset"}
+
+
+@router.post(
+    "/change-password/",
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {"description": "Incorrect new or old password"},
+        }
+    ),
+)
+async def change_password(
+    db: SessionDep,
+    user: ActiveUserHTTPDep,
+    change_password_data: UserChangePassword,
+):
+    if not user.verify_password(change_password_data.old_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect password"
+        )
+
+    if change_password_data.old_password == change_password_data.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from the old password",
+        )
+
+    await change_user_password(
+        db=db, user=user, new_password=change_password_data.new_password
+    )
+    await delete_all_user_refresh_tokens(db=db, user_id=user.id)
+
+    await db.commit()
+
+    return {"message": "Password has been successfully changed"}
