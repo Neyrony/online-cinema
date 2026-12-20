@@ -72,3 +72,20 @@ class UserGroupPermissions:
             )
 
         return user
+
+
+CommonUserHTTPDep = Annotated[
+    UserModel,
+    Depends(
+        UserGroupPermissions(
+            {UserGroupEnum.USER, UserGroupEnum.MODERATOR, UserGroupEnum.ADMIN}
+        )
+    ),
+]
+ModeratorUserHTTPDep = Annotated[
+    UserModel,
+    Depends(UserGroupPermissions({UserGroupEnum.MODERATOR, UserGroupEnum.ADMIN})),
+]
+AdminUserHTTPDep = Annotated[
+    UserModel, Depends(UserGroupPermissions({UserGroupEnum.ADMIN}))
+]
