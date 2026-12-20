@@ -63,6 +63,14 @@ async def get_amount_of_user(db: AsyncSession) -> int:
     return await db.scalar(select(func.count(UserModel.id))) or 0
 
 
+async def set_user_group(db: AsyncSession, user: UserModel, group_id: int) -> UserModel:
+    user.group_id = group_id
+    await db.flush()
+    await db.refresh(user, attribute_names=["updated_at", "group"])
+
+    return user
+
+
 async def create_user_group(db: AsyncSession, name: UserGroupEnum) -> GroupModel:
     group = GroupModel(name=name)
 
