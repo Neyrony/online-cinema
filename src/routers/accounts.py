@@ -46,6 +46,7 @@ from crud.accounts.users import (
     change_user_password,
     get_amount_of_user,
     get_users_with_pagination,
+    set_user_group,
 )
 from database.enums.accounts import UserGroupEnum
 from exceptions.storages import StorageError, FileTooLargeError, InvalidFileTypeError
@@ -65,6 +66,8 @@ from schemas.accounts.users import (
     UserChangePassword,
     UserInfo,
     PaginatedUserDetailed,
+    UserDetailed,
+    UserGroupChange,
 )
 from schemas.base import MessageResponse
 
@@ -588,3 +591,47 @@ async def all_users(db: SessionDep, pagination: PaginationDep, request: Request)
         total_pages=total_pages,
         total_items=total_users,
     )
+
+
+@router.patch(
+    "/admin/users/{user_id}/group/",
+    response_model=UserDetailed,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {"description": "Group do not exist"},
+            403: {"description": "Not allowed to change your own group"},
+            404: {"description": "User not found"},
+        }
+    ),
+)
+async def change_user_group(
+    db: SessionDep,
+    admin: AdminUserHTTPDep,
+    user_id: int,
+    group_data: UserGroupChange,
+):
+    if admin.id == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not allowed to change your own group",
+        )
+
+    user = await get_user_by_id(db=db, user_id=user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    group = await get_user_group_by_name(db=db, name=group_data.group)
+
+    if group is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Group do not exist"
+        )
+
+    user = await set_user_group(db=db, user=user, group_id=group.id)
+
+    await db.commit()
+
+    return user
