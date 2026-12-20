@@ -8,6 +8,7 @@ from config.dependencies import (
     EmailSenderDep,
     JWTManagerDep,
 )
+from crud.accounts.profiles import get_or_create_profile_by_user_id
 from crud.accounts.tokens import (
     create_activate_token,
     get_activation_token_by_value,
@@ -32,6 +33,7 @@ from crud.accounts.users import (
 )
 from database.enums.accounts import UserGroupEnum
 from permissions.users import ActiveUserHTTPDep
+from schemas.accounts.profiles import ProfileInfo
 from schemas.accounts.tokens import ActivationToken, JWTokens, RefreshToken
 from schemas.accounts.users import (
     UserCreate,
@@ -454,3 +456,13 @@ async def me(
     user: ActiveUserHTTPDep,
 ):
     return user
+
+
+@router.get("/me/profile/", response_model=ProfileInfo)
+async def profile(db: SessionDep, user: ActiveUserHTTPDep):
+    user_profile = await get_or_create_profile_by_user_id(db=db, user_id=user.id)
+
+    await db.commit()
+
+    return user_profile
+
