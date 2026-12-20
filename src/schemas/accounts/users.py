@@ -1,5 +1,5 @@
 import datetime
-from typing import Annotated
+from typing import Annotated, Any, Sequence
 
 from pydantic import (
     BaseModel,
@@ -7,8 +7,11 @@ from pydantic import (
     ConfigDict,
     Field,
     AfterValidator,
+    field_validator,
 )
 
+from database.enums.accounts import UserGroupEnum
+from database.models.accounts import GroupModel
 from validation.accounts import validate_password_strength
 
 
@@ -50,3 +53,27 @@ class UserChangePassword(BaseModel):
 
 class UserInfo(UserResponse):
     created_at: datetime.datetime
+
+
+class UserDetailed(UserResponse):
+    is_active: bool
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    group: UserGroupEnum
+
+    @field_validator("group", mode="before")
+    @classmethod
+    def extract_group_name(cls, group: Any) -> Any:
+        if isinstance(group, UserGroupEnum):
+            return group
+        if isinstance(group, GroupModel):
+            return group.name
+        return group
+
+
+class PaginatedUserDetailed(BaseModel):
+    users: Sequence[UserDetailed]
+    prev_page: str | None
+    next_page: str | None
+    total_pages: int
+    total_items: int
