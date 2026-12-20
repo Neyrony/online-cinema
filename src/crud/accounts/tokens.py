@@ -100,6 +100,14 @@ async def get_reset_token_by_user_id(
     )
 
 
+async def get_reset_token_by_token_name(
+    db: AsyncSession, token: str
+) -> ResetTokenModel | None:
+    return await db.scalar(
+        select(ResetTokenModel).where(ResetTokenModel.token == token)
+    )
+
+
 async def delete_reset_token(db: AsyncSession, reset_token: ResetTokenModel) -> None:
     await db.delete(reset_token)
     await db.flush()
