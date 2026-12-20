@@ -27,3 +27,11 @@ class ProfileInfo(ProfileBase):
             return s3_storage.get_file_url(avatar_key)
 
         return None
+
+
+class ProfileUpdateWithoutAvatar(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
+    gender: GenderEnum | None = None
+    date_of_birth: datetime.date | None = None
+    info: str | None = None
