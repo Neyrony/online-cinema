@@ -1,14 +1,27 @@
 from datetime import timezone, datetime
-from typing import Any
+from typing import Any, Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Request, status, HTTPException
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Request,
+    status,
+    HTTPException,
+    UploadFile,
+    Form,
+)
 
 from config.dependencies import (
     SessionDep,
     EmailSenderDep,
     JWTManagerDep,
+    S3Dep,
 )
-from crud.accounts.profiles import get_or_create_profile_by_user_id
+from crud.accounts.profiles import (
+    get_or_create_profile_by_user_id,
+    update_profile,
+    update_profile_avatar,
+)
 from crud.accounts.tokens import (
     create_activate_token,
     get_activation_token_by_value,
@@ -32,8 +45,12 @@ from crud.accounts.users import (
     change_user_password,
 )
 from database.enums.accounts import UserGroupEnum
+from exceptions.storages import StorageError, FileTooLargeError, InvalidFileTypeError
 from permissions.users import ActiveUserHTTPDep
-from schemas.accounts.profiles import ProfileInfo
+from schemas.accounts.profiles import (
+    ProfileInfo,
+    ProfileUpdateWithoutAvatar,
+)
 from schemas.accounts.tokens import ActivationToken, JWTokens, RefreshToken
 from schemas.accounts.users import (
     UserCreate,
@@ -459,10 +476,59 @@ async def me(
 
 
 @router.get("/me/profile/", response_model=ProfileInfo)
-async def profile(db: SessionDep, user: ActiveUserHTTPDep):
+async def get_profile(db: SessionDep, user: ActiveUserHTTPDep):
     user_profile = await get_or_create_profile_by_user_id(db=db, user_id=user.id)
 
     await db.commit()
 
     return user_profile
 
+
+@router.patch(
+    "/me/profile/",
+    response_model=ProfileInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {"description": "Incorrect file type or size"},
+            500: {
+                "description": "Internal error happened while proceeding avatar management"
+            },
+        }
+    ),
+)
+async def partially_update_profile(
+    db: SessionDep,
+    user: ActiveUserHTTPDep,
+    profile_data: Annotated[ProfileUpdateWithoutAvatar, Form()],
+    s3: S3Dep,
+    avatar: UploadFile | None = None,
+):
+    user_profile = await get_or_create_profile_by_user_id(db=db, user_id=user.id)
+
+    profile = await update_profile(
+        db=db, profile=user_profile, profile_data=profile_data
+    )
+
+    if avatar is not None:
+        try:
+            key = await s3.upload_file(avatar)
+            if user_profile.avatar is not None:
+                await s3.delete_file(user_profile.avatar)
+
+            profile = await update_profile_avatar(
+                db=db, profile=user_profile, avatar_key=key
+            )
+        except (InvalidFileTypeError, FileTooLargeError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Incorrect file type or size",
+            )
+        except StorageError:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Internal error happened while proceeding avatar management",
+            )
+
+    await db.commit()
+
+    return profile
