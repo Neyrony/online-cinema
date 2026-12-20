@@ -25,3 +25,14 @@ class UserResponse(UserBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserResetPassword(BaseModel):
+    token: str = Field(min_length=1)
+    new_password: str
+
+    @field_validator("new_password", mode="after")
+    @classmethod
+    def check_password(cls, password: str) -> str:
+        validate_password_strength(password)
+        return password
