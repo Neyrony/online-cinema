@@ -391,7 +391,8 @@ async def password_reset_request(
         )
 
     return {
-        "message": "If an account with this email exists, a password reset link has been sent"
+        "message": "If an account with this email exists, "
+        "a password reset link has been sent"
     }
 
 
@@ -499,7 +500,8 @@ async def get_profile(db: SessionDep, user: ActiveUserHTTPDep):
         {
             400: {"description": "Incorrect file type or size"},
             500: {
-                "description": "Internal error happened while proceeding avatar management"
+                "description": "Internal error happened "
+                "while proceeding avatar management"
             },
         }
     ),
