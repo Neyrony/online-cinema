@@ -40,6 +40,7 @@ from schemas.accounts.users import (
     UserLogin,
     UserResetPassword,
     UserChangePassword,
+    UserInfo,
 )
 from schemas.base import MessageResponse
 
@@ -446,3 +447,10 @@ async def change_password(
     await db.commit()
 
     return {"message": "Password has been successfully changed"}
+
+
+@router.get("/me/", response_model=UserInfo)
+async def me(
+    user: ActiveUserHTTPDep,
+):
+    return user
