@@ -20,6 +20,7 @@ from crud.accounts.tokens import (
     create_reset_token,
     get_reset_token_by_user_id,
     delete_reset_token,
+    get_reset_token_by_token_name,
 )
 from crud.accounts.users import (
     create_user,
@@ -27,11 +28,18 @@ from crud.accounts.users import (
     get_user_group_by_name,
     get_user_by_id,
     set_user_active,
+    change_user_password,
 )
 from database.enums.accounts import UserGroupEnum
 from permissions.users import ActiveUserHTTPDep
 from schemas.accounts.tokens import ActivationToken, JWTokens, RefreshToken
-from schemas.accounts.users import UserCreate, UserResponse, UserBase, UserLogin
+from schemas.accounts.users import (
+    UserCreate,
+    UserResponse,
+    UserBase,
+    UserLogin,
+    UserResetPassword,
+)
 from schemas.base import MessageResponse
 
 router = APIRouter()
@@ -358,6 +366,47 @@ async def password_reset_request(
     }
 
 
-@router.post("/password-reset/complete/", response_model=MessageResponse)
-async def password_reset_completed(db: SessionDep):
-    pass
+@router.post(
+    "/password-reset/complete/",
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {"description": "Incorrect reset token"},
+            403: {"description": "User not found or not active"},
+        }
+    ),
+)
+async def password_reset_completed(
+    db: SessionDep,
+    reset_data: UserResetPassword,
+    request: Request,
+    background_task: BackgroundTasks,
+    email_sender: EmailSenderDep,
+):
+    reset_token = await get_reset_token_by_token_name(db=db, token=reset_data.token)
+
+    if reset_token is None or reset_token.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect reset token"
+        )
+
+    user = await get_user_by_id(db=db, user_id=reset_token.user_id)
+
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="User not found or not active"
+        )
+
+    await change_user_password(db=db, user=user, new_password=reset_data.new_password)
+    await delete_reset_token(db=db, reset_token=reset_token)
+    await delete_all_user_refresh_tokens(db=db, user_id=user.id)
+
+    await db.commit()
+
+    background_task.add_task(
+        email_sender.send_password_reset_completed,
+        user.email,
+        str(request.url_for("login")),
+    )
+
+    return {"message": "Password has been successfully reset"}
