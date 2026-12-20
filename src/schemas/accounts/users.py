@@ -1,3 +1,4 @@
+import datetime
 from typing import Annotated
 
 from pydantic import (
@@ -45,3 +46,7 @@ class UserResetPassword(BaseModel):
 class UserChangePassword(BaseModel):
     old_password: str = Field(min_length=1)
     new_password: StrongPassword
+
+
+class UserInfo(UserResponse):
+    created_at: datetime.datetime
