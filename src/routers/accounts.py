@@ -17,6 +17,9 @@ from crud.accounts.tokens import (
     get_refresh_token_by_jti,
     delete_refresh_token,
     delete_all_user_refresh_tokens,
+    create_reset_token,
+    get_reset_token_by_user_id,
+    delete_reset_token,
 )
 from crud.accounts.users import (
     create_user,
@@ -320,3 +323,41 @@ async def refresh_token(
         access_token=new_access_token,
         refresh_token=new_refresh_token_data["encoded_jwt"],
     )
+
+
+@router.post("/password-reset/request/", response_model=MessageResponse)
+async def password_reset_request(
+    db: SessionDep,
+    user_data: UserBase,
+    request: Request,
+    background_task: BackgroundTasks,
+    email_sender: EmailSenderDep,
+):
+    user = await get_user_by_email(db=db, email=user_data.email)
+
+    if user is not None and user.is_active:
+        previous_reset_token = await get_reset_token_by_user_id(db=db, user_id=user.id)
+
+        if previous_reset_token:
+            await delete_reset_token(db=db, reset_token=previous_reset_token)
+
+        reset_token = await create_reset_token(db=db, user_id=user.id)
+        await db.commit()
+        background_task.add_task(
+            email_sender.send_password_reset_request,
+            user.email,
+            str(
+                request.url_for("password_reset_completed").include_query_params(
+                    token=reset_token.token
+                )
+            ),
+        )
+
+    return {
+        "message": "If an account with this email exists, a password reset link has been sent"
+    }
+
+
+@router.post("/password-reset/complete/", response_model=MessageResponse)
+async def password_reset_completed(db: SessionDep):
+    pass
