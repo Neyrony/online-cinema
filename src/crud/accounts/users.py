@@ -1,5 +1,8 @@
-from sqlalchemy import select
+from typing import Sequence
+
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from database.enums.accounts import UserGroupEnum
 from database.models.accounts import GroupModel, UserModel
@@ -40,6 +43,24 @@ async def change_user_password(
     await db.flush()
 
     return user
+
+
+async def get_users_with_pagination(
+    db: AsyncSession, skip: int, limit: int
+) -> Sequence[UserModel]:
+    return (
+        await db.scalars(
+            select(UserModel)
+            .options(joinedload(UserModel.group))
+            .order_by(UserModel.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
+
+
+async def get_amount_of_user(db: AsyncSession) -> int:
+    return await db.scalar(select(func.count(UserModel.id))) or 0
 
 
 async def create_user_group(db: AsyncSession, name: UserGroupEnum) -> GroupModel:
