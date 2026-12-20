@@ -77,3 +77,7 @@ class PaginatedUserDetailed(BaseModel):
     next_page: str | None
     total_pages: int
     total_items: int
+
+
+class UserGroupChange(BaseModel):
+    group: UserGroupEnum
