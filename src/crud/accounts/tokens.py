@@ -4,7 +4,11 @@ from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import settings
-from database.models.accounts import ActivationTokenModel, RefreshTokenModel
+from database.models.accounts import (
+    ActivationTokenModel,
+    RefreshTokenModel,
+    ResetTokenModel,
+)
 
 
 async def create_activate_token(db: AsyncSession, user_id: int):
@@ -73,3 +77,29 @@ async def delete_all_user_refresh_tokens(db: AsyncSession, user_id: int) -> None
     await db.execute(
         delete(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)
     )
+
+
+async def create_reset_token(db: AsyncSession, user_id: int) -> ResetTokenModel:
+    reset_token = ResetTokenModel(
+        user_id=user_id,
+        expires_at=datetime.now(timezone.utc)
+        + timedelta(minutes=settings.RESET_PASSWORD_TOKEN_EXPIRE_MINUTES),
+    )
+
+    db.add(reset_token)
+    await db.flush()
+
+    return reset_token
+
+
+async def get_reset_token_by_user_id(
+    db: AsyncSession, user_id: int
+) -> ResetTokenModel | None:
+    return await db.scalar(
+        select(ResetTokenModel).where(ResetTokenModel.user_id == user_id)
+    )
+
+
+async def delete_reset_token(db: AsyncSession, reset_token: ResetTokenModel) -> None:
+    await db.delete(reset_token)
+    await db.flush()
