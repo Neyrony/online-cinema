@@ -8,20 +8,12 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from config.settings import settings
 from database.models.base import Base
-from database.models.accounts import (
-    GroupModel,
-    UserModel,
-    ProfileModel,
-    ActivationTokenModel,
-    ResetTokenModel,
-    RefreshTokenModel,
-)  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", settings.postgres_database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

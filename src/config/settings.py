@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     ACTIVATION_TOKEN_EXPIRE_DAYS: int
     RESET_PASSWORD_TOKEN_EXPIRE_MINUTES: int
 
+    MONGO_INITDB_ROOT_USERNAME: str
+    MONGO_INITDB_ROOT_PASSWORD: str
+    MONGO_INITDB_DATABASE: str
+    MONGO_HOST: str
+    MONGO_PORT: int = 27017
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         extra="ignore",
@@ -38,11 +44,15 @@ class Settings(BaseSettings):
     )
 
     @property
-    def database_url(self):
+    def postgres_database_url(self):
         return (
             f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+
+    @property
+    def mongo_database_url(self):
+        return f"mongodb://{self.MONGO_INITDB_ROOT_USERNAME}:{self.MONGO_INITDB_ROOT_PASSWORD}@{self.MONGO_HOST}:{self.MONGO_PORT}/?authSource=admin"
 
 
 settings = Settings()
