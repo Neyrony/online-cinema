@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 
 from config.settings import settings
 from crud.accounts.users import get_or_create_user_group
@@ -21,6 +22,8 @@ async def lifespan(app: FastAPI):
             await get_or_create_user_group(session, group)
         await session.commit()
 
+    client: AsyncMongoClient
+    db: AsyncDatabase
     async with AsyncMongoClient(settings.mongo_database_url) as client:
         await client.admin.command("ping")
 

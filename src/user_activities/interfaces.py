@@ -16,7 +16,8 @@ class UserActivityRepositoryInterface(ABC):
             user_data: Schema containing the user's identity, status, and timestamps.
 
         Returns:
-            The updated activity document as a dictionary, or None if the operation failed.
+            The updated activity document as a dictionary,
+            or None if the operation failed.
         """
         pass
 
@@ -31,11 +32,13 @@ class UserActivityRepositoryInterface(ABC):
 
 
 class WebSocketActivityManagerInterface(ABC):
-    """Abstract interface for managing WebSocket connections and broadcasting user activity."""
+    """Abstract interface for managing WebSocket connections
+    and broadcasting user activity."""
 
     @abstractmethod
     async def connect(self, websocket: WebSocket, user_data: UserActivity) -> None:
-        """Register a WebSocket connection and notify others if it is the user's first tab.
+        """Register a WebSocket connection and notify others
+        if it is the user's first tab.
 
         Args:
             websocket: The active WebSocket connection to register.
@@ -45,7 +48,8 @@ class WebSocketActivityManagerInterface(ABC):
 
     @abstractmethod
     async def disconnect(self, websocket: WebSocket, user_data: UserActivity) -> None:
-        """Remove a WebSocket connection and notify others when the user's last tab closes.
+        """Remove a WebSocket connection and notify others
+        when the user's last tab closes.
 
         Args:
             websocket: The WebSocket connection to remove.
