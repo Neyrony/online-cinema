@@ -637,3 +637,51 @@ async def change_user_group(
     await db.commit()
 
     return user
+
+
+@router.patch(
+    "/admin/users/{user_id}/activate/",
+    response_model=UserDetailed,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "User not found"},
+            409: {"description": "User already activated"},
+        }
+    ),
+    dependencies=[AdminUserHTTPDep],
+)
+async def activate_user(
+    db: SessionDep,
+    user_id: int,
+    request: Request,
+    background_task: BackgroundTasks,
+    email_sender: EmailSenderDep,
+):
+    user = await get_user_by_id(db=db, user_id=user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    if user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="User already activated"
+        )
+
+    user = await set_user_active(db=db, user=user)
+
+    activate_token = await get_activation_token_by_user(db=db, user_id=user.id)
+
+    if activate_token is not None:
+        await delete_activation_token(db=db, token=activate_token)
+
+    await db.commit()
+
+    background_task.add_task(
+        email_sender.send_activation_email_completed,
+        user.email,
+        str(request.url_for("login")),
+    )
+
+    return user
