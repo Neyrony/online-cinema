@@ -23,6 +23,7 @@ dependencies = [
     "aioboto3 (>=15.5.0,<16.0.0)",
     "python-multipart (>=0.0.37,<0.0.38)",
     "pymongo (>=4.20.3,<5.0.0)",
+    "websockets (>=17.4,<18.0)",
 ]
 
 
