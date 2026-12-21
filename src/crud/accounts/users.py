@@ -32,6 +32,7 @@ async def get_user_by_email(db: AsyncSession, email: str) -> UserModel | None:
 async def set_user_active(db: AsyncSession, user: UserModel) -> UserModel:
     user.is_active = True
     await db.flush()
+    await db.refresh(user, attribute_names=["updated_at", "group"])
 
     return user
 
