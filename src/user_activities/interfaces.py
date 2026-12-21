@@ -72,3 +72,20 @@ class WebSocketActivityManagerInterface(ABC):
             email: The email address of the target user.
         """
         pass
+
+
+class UserActivityServiceInterface(ABC):
+    """Abstract interface for orchestrating user activity tracking over WebSockets."""
+
+    @abstractmethod
+    async def process(self, websocket: WebSocket) -> None:
+        """Handle the full lifecycle of a user's activity WebSocket connection.
+
+        Accepts the connection, authenticates the user via an initial JSON payload
+        containing a JWT token, persists online/offline status changes, broadcasts
+        activity events, and sends the current list of online users.
+
+        Args:
+            websocket: The incoming WebSocket connection to process.
+        """
+        pass
