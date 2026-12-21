@@ -1,6 +1,6 @@
 from typing import Annotated, AsyncGenerator
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, WebSocket
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +13,11 @@ from security.interface import JWTManagerInterface
 from security.jwt_manager import jwt_manager
 from storages.interface import S3StorageClientInterface
 from storages.s3 import s3_storage
+from user_activities.interfaces import (
+    WebSocketActivityManagerInterface,
+    UserActivityRepositoryInterface,
+    UserActivityServiceInterface,
+)
 
 
 def get_settings() -> CinemaSettings:
@@ -63,3 +68,24 @@ def get_mongo_db(request: Request) -> AsyncDatabase:
 
 
 MongoDBDep = Annotated[AsyncDatabase, Depends(get_mongo_db)]
+
+
+def get_ws_manager(websocket: WebSocket) -> WebSocketActivityManagerInterface:
+    return websocket.app.state.websocket_manager
+
+
+WSManagerDep = Annotated[WebSocketActivityManagerInterface, Depends(get_ws_manager)]
+
+
+def get_ws_repo(websocket: WebSocket) -> UserActivityRepositoryInterface:
+    return websocket.app.state.websocket_repo
+
+
+WSRepositoryDep = Annotated[UserActivityRepositoryInterface, Depends(get_ws_repo)]
+
+
+def get_ws_activity_service(websocket: WebSocket) -> UserActivityServiceInterface:
+    return websocket.app.state.activity_service
+
+
+WSServiceDep = Annotated[UserActivityServiceInterface, Depends(get_ws_activity_service)]
