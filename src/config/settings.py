@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     MONGO_INITDB_ROOT_USERNAME: str
     MONGO_INITDB_ROOT_PASSWORD: str
     MONGO_INITDB_DATABASE: str
-    MONGO_HOST: str
-    MONGO_PORT: int = 27017
+    MONGO_INITDB_HOST: str
+    MONGO_INITDB_PORT: int = 27017
 
     model_config = SettingsConfigDict(
         case_sensitive=True,
