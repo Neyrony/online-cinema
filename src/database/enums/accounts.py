@@ -10,3 +10,8 @@ class UserGroupEnum(StrEnum):
 class GenderEnum(StrEnum):
     MALE = auto()
     FEMALE = auto()
+
+
+class ActivitiesEnum(StrEnum):
+    ONLINE = auto()
+    OFFLINE = auto()
