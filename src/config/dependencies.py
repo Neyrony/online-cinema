@@ -1,6 +1,8 @@
 from typing import Annotated, AsyncGenerator
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import Settings as CinemaSettings, settings
@@ -47,3 +49,17 @@ def get_s3() -> S3StorageClientInterface:
 
 
 S3Dep = Annotated[S3StorageClientInterface, Depends(get_s3)]
+
+
+def get_mongo_client(request: Request) -> AsyncMongoClient:
+    return request.app.state.mongo_client
+
+
+MongoClientDep = Annotated[AsyncMongoClient, Depends(get_mongo_client)]
+
+
+def get_mongo_db(request: Request) -> AsyncDatabase:
+    return request.app.state.mongo_db
+
+
+MongoDBDep = Annotated[AsyncDatabase, Depends(get_mongo_db)]
