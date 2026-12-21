@@ -52,7 +52,7 @@ class Settings(BaseSettings):
 
     @property
     def mongo_database_url(self):
-        return f"mongodb://{self.MONGO_INITDB_ROOT_USERNAME}:{self.MONGO_INITDB_ROOT_PASSWORD}@{self.MONGO_HOST}:{self.MONGO_PORT}/?authSource=admin"
+        return f"mongodb://{self.MONGO_INITDB_ROOT_USERNAME}:{self.MONGO_INITDB_ROOT_PASSWORD}@{self.MONGO_INITDB_HOST}:{self.MONGO_INITDB_PORT}/?authSource=admin"
 
 
 settings = Settings()
