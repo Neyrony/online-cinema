@@ -161,7 +161,22 @@ services:
     networks:
       - online_cinema_network
 
-
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    healthcheck:
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=${REDIS_PASSWORD} redis-cli ping | grep PONG" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    volumes:
+      - redis_data:/data
+    networks:
+      - online_cinema_network
 
 volumes:
   postgres_data:
@@ -173,6 +188,8 @@ volumes:
   s3_data:
     driver: local
   mongo_data:
+    driver: local
+  redis_data:
     driver: local
 
 networks:
