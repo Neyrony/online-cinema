@@ -1,9 +1,12 @@
+from unittest.mock import AsyncMock
+
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
 from pymongo import AsyncMongoClient
 from sqlalchemy import text
 
+from config.dependencies import get_email_sender
 from config.settings import settings
 from database.models.base import Base
 from database.session import AsyncSession
@@ -49,3 +52,11 @@ async def test_client():
 async def test_session():
     async with AsyncSession() as session:
         yield session
+
+
+@pytest_asyncio.fixture
+async def email_sender_mock():
+    mock = AsyncMock()
+    app.dependency_overrides[get_email_sender] = lambda: mock
+    yield mock
+    app.dependency_overrides.clear()
