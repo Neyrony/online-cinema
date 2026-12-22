@@ -1,7 +1,10 @@
 import pytest_asyncio
 from pymongo import AsyncMongoClient
+from sqlalchemy import text
 
 from config.settings import settings
+from database.models.base import Base
+from database.session import AsyncSession
 
 
 @pytest_asyncio.fixture
@@ -13,3 +16,19 @@ async def clean_mongo():
 
         for collection in await db.list_collection_names():
             await db[collection].delete_many({})
+
+
+@pytest_asyncio.fixture
+async def clean_postgres():
+    yield
+
+    table_names = [table.name for table in Base.metadata.sorted_tables]
+    if not table_names:
+        return
+
+    tables_str = ", ".join(f'"{name}"' for name in table_names)
+    async with AsyncSession() as session:
+        await session.execute(
+            text(f"TRUNCATE TABLE {tables_str} RESTART IDENTITY CASCADE;")
+        )
+        await session.commit()
