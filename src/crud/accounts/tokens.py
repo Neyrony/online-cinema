@@ -111,3 +111,16 @@ async def get_reset_token_by_token_name(
 async def delete_reset_token(db: AsyncSession, reset_token: ResetTokenModel) -> None:
     await db.delete(reset_token)
     await db.flush()
+
+
+async def delete_expired_tokens(db: AsyncSession):
+    date = datetime.now(timezone.utc)
+    await db.execute(
+        delete(ActivationTokenModel).where(ActivationTokenModel.expires_at < date)
+    )
+    await db.execute(
+        delete(RefreshTokenModel).where(RefreshTokenModel.expires_at < date)
+    )
+    await db.execute(delete(ResetTokenModel).where(ResetTokenModel.expires_at < date))
+
+    await db.flush()
