@@ -178,6 +178,19 @@ services:
     networks:
       - online_cinema_network
 
+  redis_commander:
+    image: rediscommander/redis-commander
+    restart: unless-stopped
+    environment:
+      - REDIS_HOSTS=redis:redis:6379:0:${REDIS_PASSWORD}
+    ports:
+      - "8082:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - online_cinema_network
+
 volumes:
   postgres_data:
     driver: local
