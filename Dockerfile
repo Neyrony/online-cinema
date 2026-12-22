@@ -20,3 +20,11 @@ RUN pip install poetry && \
 COPY --chown=fastapi-user:fastapi-user . .
 
 USER fastapi-user
+
+FROM base AS test
+
+USER root
+
+RUN poetry install --only test
+
+USER fastapi-user
