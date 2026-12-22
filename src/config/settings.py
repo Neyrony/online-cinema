@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     MONGO_INITDB_HOST: str
     MONGO_INITDB_PORT: int = 27017
 
+    REDIS_HOST: str
+    REDIS_PORT: int = 6379
+    REDIS_PASSWORD: str
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         extra="ignore",
@@ -59,6 +63,14 @@ class Settings(BaseSettings):
             f":{self.MONGO_INITDB_PORT}"
             f"/?authSource=admin"
         )
+
+    @property
+    def celery_broker_url(self) -> str:
+        return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+
+    @property
+    def celery_backend_url(self) -> str:
+        return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/1"
 
 
 settings = Settings()
