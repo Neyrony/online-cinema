@@ -209,6 +209,27 @@ services:
     networks:
       - online_cinema_network
 
+  celery_beat:
+    build:
+      context: .
+      target: base
+    command: celery -A celery_app.celery:celery_app beat -l INFO -s /tmp/celerybeat-schedule
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      celery:
+        condition: service_started
+    networks:
+      - online_cinema_network
+
+
 volumes:
   postgres_data:
     driver: local
