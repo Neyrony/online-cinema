@@ -3,7 +3,7 @@ name = "onlinecinema"
 version = "0.1.0"
 description = ""
 authors = [
-    {name = "Neyrony",email = "sserebriy@gmail.com"}
+    { name = "Neyrony", email = "sserebriy@gmail.com" }
 ]
 requires-python = "^3.14"
 dependencies = [
@@ -40,6 +40,12 @@ dev = [
     "flake8 (>=7.5.0,<8.0.0)",
     "mypy (>=2.4.1,<3.0.0)"
 ]
+test = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "httpx (>=0.29.0,<0.30.0)",
+    "pytest-asyncio (>=1.5.0,<2.0.0)",
+    "pytest-cov (>=7.1.0,<8.0.0)"
+]
 
 [tool.poetry]
 package-mode = false
@@ -61,3 +67,8 @@ exclude = [
 init_forbid_extra = true
 init_typed = true
 warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
