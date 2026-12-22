@@ -43,3 +43,9 @@ async def test_client():
         transport = ASGITransport(app=manager.app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
+
+
+@pytest_asyncio.fixture
+async def test_session():
+    async with AsyncSession() as session:
+        yield session
