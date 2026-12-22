@@ -191,6 +191,24 @@ services:
     networks:
       - online_cinema_network
 
+  celery:
+    build:
+      context: .
+      target: base
+    command: celery -A celery_app.celery:celery_app worker -l INFO
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      - online_cinema_network
+
 volumes:
   postgres_data:
     driver: local
