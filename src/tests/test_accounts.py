@@ -11,12 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.settings import settings
 from database.enums.accounts import UserGroupEnum
 from database.models.accounts import UserModel, ActivationTokenModel, RefreshTokenModel
-from main import api_version_prefix
 from security.jwt_manager import jwt_manager
 from tests.conftest import test_client
-
-AUTH_DATA = {"email": "user@test.com", "password": "Test12345!"}
-ACCOUNTS_URL = f"{api_version_prefix}/accounts"
+from tests.test_data import ACCOUNTS_URL, AUTH_DATA
 
 
 async def test_register_success(
@@ -244,7 +241,7 @@ async def test_login_auth_problem(
     test_client: AsyncClient,
     create_test_user: Callable,
 ) -> None:
-    user = await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+    await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
 
     response = await test_client.post(
         ACCOUNTS_URL + "/login/", json=AUTH_DATA | {"email": "incorrect@email.com"}
@@ -269,3 +266,55 @@ async def test_login_user_not_active(
     response = await test_client.post(ACCOUNTS_URL + "/login/", json=AUTH_DATA)
 
     assert response.status_code == 403
+
+
+async def test_logout_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(
+        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+    )
+
+    login_response = await test_login(auth_data=AUTH_DATA)
+    access_token = login_response["access_token"]
+    refresh_token = login_response["refresh_token"]
+
+    decoded_refresh_token = jwt.decode(
+        refresh_token,
+        settings.JWT_REFRESH_SECRET_KEY,
+        algorithms=["HS256"],
+    )
+
+    logout_response = await test_client.post(
+        ACCOUNTS_URL + "/logout/",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"refresh_token": refresh_token},
+    )
+
+    assert logout_response.status_code == 200
+    assert not await test_session.scalar(
+        select(exists().where(RefreshTokenModel.jti == decoded_refresh_token["jti"]))
+    )
+
+
+async def test_logout_incorrect_refresh_token(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+):
+    await create_test_user(
+        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA))["access_token"]
+
+    logout_response = await test_client.post(
+        ACCOUNTS_URL + "/logout/",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"refresh_token": "incorrect_refresh_token"},
+    )
+
+    assert logout_response.status_code == 401

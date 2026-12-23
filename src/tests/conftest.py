@@ -94,7 +94,7 @@ async def create_test_user(test_session: AsyncSessionType) -> Callable:
 
 
 @pytest_asyncio.fixture
-async def get_login(test_client: AsyncClient) -> Callable:
+async def test_login(test_client: AsyncClient) -> Callable:
     async def auth_tokens(auth_data: dict) -> dict:
         response = await test_client.post(ACCOUNTS_URL + "/login/", json=auth_data)
 
