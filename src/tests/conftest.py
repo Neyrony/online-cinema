@@ -1,4 +1,4 @@
-from typing import AsyncGenerator, Callable
+from typing import AsyncGenerator, Callable, Any, Awaitable
 from unittest.mock import AsyncMock
 
 import pytest_asyncio
@@ -71,7 +71,9 @@ async def email_sender_mock() -> AsyncGenerator[AsyncMock, None]:
 
 
 @pytest_asyncio.fixture
-async def create_test_user(test_session: AsyncSessionType) -> Callable:
+async def create_test_user(
+    test_session: AsyncSessionType,
+) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
     async def test_user(
         data: dict, group_name: UserGroupEnum = UserGroupEnum.USER
     ) -> UserModel:
@@ -94,7 +96,9 @@ async def create_test_user(test_session: AsyncSessionType) -> Callable:
 
 
 @pytest_asyncio.fixture
-async def test_login(test_client: AsyncClient) -> Callable:
+async def test_login(
+    test_client: AsyncClient,
+) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
     async def auth_tokens(auth_data: dict) -> dict:
         response = await test_client.post(ACCOUNTS_URL + "/login/", json=auth_data)
 

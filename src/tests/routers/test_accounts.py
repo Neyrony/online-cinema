@@ -330,12 +330,10 @@ async def test_logout_incorrect_refresh_token(
     test_login: Callable,
 ):
     await create_test_user(
-        data=AUTH_DATA_NOT_ACTIVE_USER | {"is_active": True},
+        data=AUTH_DATA_ACTIVE_USER,
         group_name=UserGroupEnum.USER,
     )
-    access_token = (await test_login(auth_data=AUTH_DATA_NOT_ACTIVE_USER))[
-        "access_token"
-    ]
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
 
     logout_response = await test_client.post(
         ACCOUNTS_URL + "/logout/",
