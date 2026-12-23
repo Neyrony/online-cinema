@@ -1,13 +1,17 @@
+from typing import AsyncGenerator, Callable
 from unittest.mock import AsyncMock
 
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
 from pymongo import AsyncMongoClient
-from sqlalchemy import text
+from sqlalchemy import text, select
+from sqlalchemy.ext.asyncio import AsyncSession as AsyncSessionType
 
 from config.dependencies import get_email_sender
 from config.settings import settings
+from database.enums.accounts import UserGroupEnum
+from database.models.accounts import GroupModel, UserModel
 from database.models.base import Base
 from database.session import AsyncSession
 from main import app
@@ -50,9 +54,31 @@ async def test_client():
 
 
 @pytest_asyncio.fixture
-async def test_session():
+async def test_session() -> AsyncGenerator[AsyncSessionType, None]:
     async with AsyncSession() as session:
         yield session
+
+
+@pytest_asyncio.fixture
+async def create_test_user(test_session: AsyncSessionType) -> Callable:
+    async def test_user(
+        data: dict, group_name: UserGroupEnum = UserGroupEnum.USER
+    ) -> UserModel:
+        group = await test_session.scalar(
+            select(GroupModel).where(GroupModel.name == group_name)
+        )
+        assert group is not None
+
+        user = UserModel(
+            **data,
+            group=group,
+        )
+        test_session.add(user)
+        await test_session.commit()
+
+        return user
+
+    return test_user
 
 
 @pytest_asyncio.fixture
@@ -60,4 +86,4 @@ async def email_sender_mock():
     mock = AsyncMock()
     app.dependency_overrides[get_email_sender] = lambda: mock
     yield mock
-    app.dependency_overrides.clear()
+    app.dependency_overrides.pop(get_email_sender, None)
