@@ -8,7 +8,9 @@ from pymongo import AsyncMongoClient
 from sqlalchemy import text, select
 from sqlalchemy.ext.asyncio import AsyncSession as AsyncSessionType
 
-from config.dependencies import get_email_sender
+from config.dependencies import (
+    get_email_sender,
+)
 from config.settings import settings
 from database.enums.accounts import UserGroupEnum
 from database.models.accounts import GroupModel, UserModel
@@ -60,6 +62,14 @@ async def test_session() -> AsyncGenerator[AsyncSessionType, None]:
 
 
 @pytest_asyncio.fixture
+async def email_sender_mock() -> AsyncGenerator[AsyncMock, None]:
+    mock = AsyncMock()
+    app.dependency_overrides[get_email_sender] = lambda: mock
+    yield mock
+    app.dependency_overrides.pop(get_email_sender, None)
+
+
+@pytest_asyncio.fixture
 async def create_test_user(test_session: AsyncSessionType) -> Callable:
     async def test_user(
         data: dict, group_name: UserGroupEnum = UserGroupEnum.USER
@@ -80,11 +90,3 @@ async def create_test_user(test_session: AsyncSessionType) -> Callable:
         return user
 
     return test_user
-
-
-@pytest_asyncio.fixture
-async def email_sender_mock():
-    mock = AsyncMock()
-    app.dependency_overrides[get_email_sender] = lambda: mock
-    yield mock
-    app.dependency_overrides.pop(get_email_sender, None)
