@@ -3,13 +3,16 @@ from datetime import datetime, timezone, timedelta
 from typing import Callable
 from unittest.mock import AsyncMock
 
+import jwt
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, exists
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config.settings import settings
 from database.enums.accounts import UserGroupEnum
-from database.models.accounts import UserModel, ActivationTokenModel
+from database.models.accounts import UserModel, ActivationTokenModel, RefreshTokenModel
 from main import api_version_prefix
+from security.jwt_manager import jwt_manager
 from tests.conftest import test_client
 
 AUTH_DATA = {"email": "user@test.com", "password": "Test12345!"}
@@ -199,3 +202,70 @@ async def test_resend_activation_user_do_not_exist(
 
     assert response.status_code == 200
     email_sender_mock.send_activation_email_request.assert_not_called()
+
+
+async def test_login_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+) -> None:
+    await create_test_user(
+        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+    )
+
+    response = await test_client.post(ACCOUNTS_URL + "/login/", json=AUTH_DATA)
+
+    assert response.status_code == 200
+
+    access_token = response.json()["access_token"]
+    refresh_token = response.json()["refresh_token"]
+
+    assert jwt_manager.decode_access_token(access_token) == jwt.decode(
+        access_token,
+        settings.JWT_ACCESS_SECRET_KEY,
+        algorithms=["HS256"],
+    )
+
+    encoded_refresh_token = jwt_manager.decode_refresh_token(refresh_token)
+
+    assert encoded_refresh_token == jwt.decode(
+        refresh_token,
+        settings.JWT_REFRESH_SECRET_KEY,
+        algorithms=["HS256"],
+    )
+
+    assert await test_session.scalar(
+        select(exists().where(RefreshTokenModel.jti == encoded_refresh_token["jti"]))
+    )
+
+
+async def test_login_auth_problem(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+) -> None:
+    user = await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/login/", json=AUTH_DATA | {"email": "incorrect@email.com"}
+    )
+
+    assert response.status_code == 401
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/login/", json=AUTH_DATA | {"password": "Incorrect12345!"}
+    )
+
+    assert response.status_code == 401
+
+
+async def test_login_user_not_active(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+) -> None:
+    await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+
+    response = await test_client.post(ACCOUNTS_URL + "/login/", json=AUTH_DATA)
+
+    assert response.status_code == 403
