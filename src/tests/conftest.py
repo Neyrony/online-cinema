@@ -25,19 +25,20 @@ async def clean_mongo():
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def clean_postgres():
+async def clean_postgres(test_session):
     yield
+
+    await test_session.rollback()
 
     table_names = [table.name for table in Base.metadata.sorted_tables]
     if not table_names:
         return
 
     tables_str = ", ".join(f'"{name}"' for name in table_names)
-    async with AsyncSession() as session:
-        await session.execute(
-            text(f"TRUNCATE TABLE {tables_str} RESTART IDENTITY CASCADE;")
-        )
-        await session.commit()
+    await test_session.execute(
+        text(f"TRUNCATE TABLE {tables_str} RESTART IDENTITY CASCADE;")
+    )
+    await test_session.commit()
 
 
 @pytest_asyncio.fixture
