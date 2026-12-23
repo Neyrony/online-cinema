@@ -1,5 +1,6 @@
 import secrets
 from datetime import datetime, timezone, timedelta
+from typing import Callable
 from unittest.mock import AsyncMock
 
 from httpx import AsyncClient
@@ -7,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.enums.accounts import UserGroupEnum
-from database.models.accounts import UserModel, ActivationTokenModel, GroupModel
+from database.models.accounts import UserModel, ActivationTokenModel
 from main import api_version_prefix
+from tests.conftest import test_client
 
 AUTH_DATA = {"email": "user@test.com", "password": "Test12345!"}
 ACCOUNTS_URL = f"{api_version_prefix}/accounts"
@@ -82,20 +84,9 @@ async def test_activate_account_success(
 
 
 async def test_activate_account_expired_token(
-    test_session: AsyncSession, test_client: AsyncClient
+    test_session: AsyncSession, test_client: AsyncClient, create_test_user: Callable
 ) -> None:
-    group = await test_session.scalar(
-        select(GroupModel).where(GroupModel.name == UserGroupEnum.USER)
-    )
-
-    assert group is not None
-
-    user = UserModel(
-        **AUTH_DATA,
-        group=group,
-    )
-    test_session.add(user)
-    await test_session.commit()
+    user = await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
 
     expired_token = ActivationTokenModel(
         expires_at=datetime.now(timezone.utc) - timedelta(hours=1), user_id=user.id
