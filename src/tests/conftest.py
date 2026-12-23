@@ -17,6 +17,7 @@ from database.models.accounts import GroupModel, UserModel
 from database.models.base import Base
 from database.session import AsyncSession
 from main import app
+from tests.test_data import ACCOUNTS_URL
 
 
 @pytest_asyncio.fixture
@@ -48,7 +49,7 @@ async def clean_postgres(test_session):
 
 
 @pytest_asyncio.fixture
-async def test_client():
+async def test_client() -> AsyncGenerator[AsyncClient, None]:
     async with LifespanManager(app) as manager:
         transport = ASGITransport(app=manager.app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -90,3 +91,13 @@ async def create_test_user(test_session: AsyncSessionType) -> Callable:
         return user
 
     return test_user
+
+
+@pytest_asyncio.fixture
+async def get_login(test_client: AsyncClient) -> Callable:
+    async def auth_tokens(auth_data: dict) -> dict:
+        response = await test_client.post(ACCOUNTS_URL + "/login/", json=auth_data)
+
+        return response.json()
+
+    return auth_tokens
