@@ -59,7 +59,7 @@ async def test_admin_required(
     ]
 
     for access_token in (user_access_token, moderator_access_token):
-        responses = await test_client.request(
+        response = await test_client.request(
             method, url, headers={"Authorization": f"Bearer {access_token}"}
         )
-        assert responses.status_code == 403
+        assert response.status_code == 403

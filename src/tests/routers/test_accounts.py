@@ -342,3 +342,56 @@ async def test_logout_incorrect_refresh_token(
     )
 
     assert logout_response.status_code == 401
+
+
+async def test_token_refresh_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+):
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    refresh_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["refresh_token"]
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/token/refresh/",
+        json={"refresh_token": refresh_token},
+    )
+
+    assert response.status_code == 200
+
+    new_refresh_token = (
+        await test_session.scalars(
+            select(RefreshTokenModel).where(RefreshTokenModel.user_id == user.id)
+        )
+    ).one_or_none()
+
+    assert new_refresh_token is not None
+    assert (
+        new_refresh_token.jti
+        != jwt.decode(
+            refresh_token,
+            settings.JWT_REFRESH_SECRET_KEY,
+            algorithms=["HS256"],
+        )["jti"]
+    )
+    assert (
+        jwt.decode(
+            response.json()["access_token"],
+            settings.JWT_ACCESS_SECRET_KEY,
+            algorithms=["HS256"],
+        )["sub"]
+        == user.email
+    )
+
+
+async def test_token_refresh_incorrect_refresh_token(
+    test_client: AsyncClient,
+):
+    response = await test_client.post(
+        ACCOUNTS_URL + "/token/refresh/",
+        json={"refresh_token": "invalid_refresh_token"},
+    )
+    assert response.status_code == 401
