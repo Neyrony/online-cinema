@@ -75,6 +75,7 @@ async def create_test_user(test_session: AsyncSessionType) -> Callable:
         )
         test_session.add(user)
         await test_session.commit()
+        await test_session.refresh(user)
 
         return user
 

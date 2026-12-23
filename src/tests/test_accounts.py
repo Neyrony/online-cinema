@@ -137,3 +137,65 @@ async def test_activate_account_without_token(
     )
 
     assert response.status_code == 400
+
+
+async def test_resend_activation_email_success(
+    test_session: AsyncSession, test_client: AsyncClient, email_sender_mock: AsyncMock
+) -> None:
+    register_response = await test_client.post(
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA
+    )
+
+    old_activation_token = await test_session.scalar(
+        select(ActivationTokenModel).where(
+            ActivationTokenModel.user_id == register_response.json()["id"]
+        )
+    )
+
+    await test_client.post(
+        ACCOUNTS_URL + "/resend-activation/",
+        json={"email": register_response.json()["email"]},
+    )
+
+    new_activation_token = await test_session.scalar(
+        select(ActivationTokenModel).where(
+            ActivationTokenModel.user_id == register_response.json()["id"]
+        )
+    )
+
+    assert old_activation_token.token != new_activation_token.token
+
+    assert email_sender_mock.send_activation_email_request.call_count == 2
+
+
+async def test_resend_activation_user_active(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    email_sender_mock: AsyncMock,
+    create_test_user: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+    )
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/resend-activation/",
+        json={"email": user.email},
+    )
+
+    assert response.status_code == 200
+    email_sender_mock.send_activation_email_request.assert_not_called()
+
+
+async def test_resend_activation_user_do_not_exist(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    email_sender_mock: AsyncMock,
+):
+    response = await test_client.post(
+        ACCOUNTS_URL + "/resend-activation/",
+        json={"email": "notexist@gmail.com"},
+    )
+
+    assert response.status_code == 200
+    email_sender_mock.send_activation_email_request.assert_not_called()
