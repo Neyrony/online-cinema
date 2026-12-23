@@ -13,7 +13,11 @@ from database.enums.accounts import UserGroupEnum
 from database.models.accounts import UserModel, ActivationTokenModel, RefreshTokenModel
 from security.jwt_manager import jwt_manager
 from tests.conftest import test_client
-from tests.test_data import ACCOUNTS_URL, AUTH_DATA
+from tests.test_data import (
+    ACCOUNTS_URL,
+    AUTH_DATA_NOT_ACTIVE_USER,
+    AUTH_DATA_ACTIVE_USER,
+)
 
 
 async def test_register_success(
@@ -21,17 +25,19 @@ async def test_register_success(
     test_client: AsyncClient,
     email_sender_mock: AsyncMock,
 ) -> None:
-    response = await test_client.post(ACCOUNTS_URL + "/register/", json=AUTH_DATA)
+    response = await test_client.post(
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER
+    )
 
     assert response.status_code == 201
 
     user = await test_session.scalar(
-        select(UserModel).where(UserModel.email == AUTH_DATA["email"])
+        select(UserModel).where(UserModel.email == AUTH_DATA_NOT_ACTIVE_USER["email"])
     )
 
     assert user is not None
-    assert user.email == AUTH_DATA["email"]
-    assert user.verify_password(AUTH_DATA["password"])
+    assert user.email == AUTH_DATA_NOT_ACTIVE_USER["email"]
+    assert user.verify_password(AUTH_DATA_NOT_ACTIVE_USER["password"])
 
     activate_token = await test_session.scalar(
         select(ActivationTokenModel).where(ActivationTokenModel.user_id == user.id)
@@ -43,8 +49,10 @@ async def test_register_success(
 
 
 async def test_register_duplicate_email(test_client: AsyncClient) -> None:
-    await test_client.post(ACCOUNTS_URL + "/register/", json=AUTH_DATA)
-    response = await test_client.post(ACCOUNTS_URL + "/register/", json=AUTH_DATA)
+    await test_client.post(ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER)
+    response = await test_client.post(
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER
+    )
 
     assert response.status_code == 409
 
@@ -53,7 +61,7 @@ async def test_activate_account_success(
     test_session: AsyncSession, test_client: AsyncClient, email_sender_mock: AsyncMock
 ) -> None:
     register_response = await test_client.post(
-        ACCOUNTS_URL + "/register/", json=AUTH_DATA
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER
     )
 
     access_token = await test_session.scalar(
@@ -86,7 +94,9 @@ async def test_activate_account_success(
 async def test_activate_account_expired_token(
     test_session: AsyncSession, test_client: AsyncClient, create_test_user: Callable
 ) -> None:
-    user = await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+    user = await create_test_user(
+        data=AUTH_DATA_NOT_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
 
     expired_token = ActivationTokenModel(
         expires_at=datetime.now(timezone.utc) - timedelta(hours=1), user_id=user.id
@@ -107,7 +117,7 @@ async def test_activate_account_already_active(
     test_session: AsyncSession, test_client: AsyncClient
 ):
     register_response = await test_client.post(
-        ACCOUNTS_URL + "/register/", json=AUTH_DATA
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER
     )
 
     user = await test_session.get(UserModel, register_response.json()["id"])
@@ -143,7 +153,7 @@ async def test_resend_activation_email_success(
     test_session: AsyncSession, test_client: AsyncClient, email_sender_mock: AsyncMock
 ) -> None:
     register_response = await test_client.post(
-        ACCOUNTS_URL + "/register/", json=AUTH_DATA
+        ACCOUNTS_URL + "/register/", json=AUTH_DATA_NOT_ACTIVE_USER
     )
 
     old_activation_token = await test_session.scalar(
@@ -175,7 +185,8 @@ async def test_resend_activation_user_active(
     create_test_user: Callable,
 ) -> None:
     user = await create_test_user(
-        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+        data=AUTH_DATA_ACTIVE_USER,
+        group_name=UserGroupEnum.USER,
     )
 
     response = await test_client.post(
@@ -207,10 +218,13 @@ async def test_login_success(
     create_test_user: Callable,
 ) -> None:
     await create_test_user(
-        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+        data=AUTH_DATA_ACTIVE_USER,
+        group_name=UserGroupEnum.USER,
     )
 
-    response = await test_client.post(ACCOUNTS_URL + "/login/", json=AUTH_DATA)
+    response = await test_client.post(
+        ACCOUNTS_URL + "/login/", json=AUTH_DATA_ACTIVE_USER
+    )
 
     assert response.status_code == 200
 
@@ -241,16 +255,20 @@ async def test_login_auth_problem(
     test_client: AsyncClient,
     create_test_user: Callable,
 ) -> None:
-    await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+    await create_test_user(
+        data=AUTH_DATA_NOT_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
 
     response = await test_client.post(
-        ACCOUNTS_URL + "/login/", json=AUTH_DATA | {"email": "incorrect@email.com"}
+        ACCOUNTS_URL + "/login/",
+        json=AUTH_DATA_NOT_ACTIVE_USER | {"email": "incorrect@email.com"},
     )
 
     assert response.status_code == 401
 
     response = await test_client.post(
-        ACCOUNTS_URL + "/login/", json=AUTH_DATA | {"password": "Incorrect12345!"}
+        ACCOUNTS_URL + "/login/",
+        json=AUTH_DATA_NOT_ACTIVE_USER | {"password": "Incorrect12345!"},
     )
 
     assert response.status_code == 401
@@ -261,9 +279,13 @@ async def test_login_user_not_active(
     test_client: AsyncClient,
     create_test_user: Callable,
 ) -> None:
-    await create_test_user(data=AUTH_DATA, group_name=UserGroupEnum.USER)
+    await create_test_user(
+        data=AUTH_DATA_NOT_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
 
-    response = await test_client.post(ACCOUNTS_URL + "/login/", json=AUTH_DATA)
+    response = await test_client.post(
+        ACCOUNTS_URL + "/login/", json=AUTH_DATA_NOT_ACTIVE_USER
+    )
 
     assert response.status_code == 403
 
@@ -275,10 +297,11 @@ async def test_logout_success(
     test_login: Callable,
 ) -> None:
     await create_test_user(
-        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+        data=AUTH_DATA_ACTIVE_USER,
+        group_name=UserGroupEnum.USER,
     )
 
-    login_response = await test_login(auth_data=AUTH_DATA)
+    login_response = await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
     access_token = login_response["access_token"]
     refresh_token = login_response["refresh_token"]
 
@@ -307,9 +330,12 @@ async def test_logout_incorrect_refresh_token(
     test_login: Callable,
 ):
     await create_test_user(
-        data=AUTH_DATA | {"is_active": True}, group_name=UserGroupEnum.USER
+        data=AUTH_DATA_NOT_ACTIVE_USER | {"is_active": True},
+        group_name=UserGroupEnum.USER,
     )
-    access_token = (await test_login(auth_data=AUTH_DATA))["access_token"]
+    access_token = (await test_login(auth_data=AUTH_DATA_NOT_ACTIVE_USER))[
+        "access_token"
+    ]
 
     logout_response = await test_client.post(
         ACCOUNTS_URL + "/logout/",
