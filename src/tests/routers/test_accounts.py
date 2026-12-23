@@ -344,6 +344,35 @@ async def test_logout_incorrect_refresh_token(
     assert logout_response.status_code == 401
 
 
+async def test_logout_all_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+    login_response = await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+    access_token = login_response["access_token"]
+
+    logout_all_response = await test_client.post(
+        ACCOUNTS_URL + "/logout-all/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert logout_all_response.status_code == 200
+
+    refresh_tokens = (
+        await test_session.scalars(
+            select(RefreshTokenModel).where(RefreshTokenModel.user_id == user.id)
+        )
+    ).all()
+
+    assert len(refresh_tokens) == 0
+
+
 async def test_token_refresh_success(
     test_session: AsyncSession,
     test_client: AsyncClient,
