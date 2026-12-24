@@ -775,3 +775,27 @@ async def test_change_password_incorrect_new_password(
         )
         == 1
     )
+
+
+async def test_me_success(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.get(
+        ACCOUNTS_URL + "/me/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    response_data = response.json()
+    assert response_data["id"] == user.id
+    assert response_data["email"] == user.email
+    assert datetime.fromisoformat(response_data["created_at"]) == user.created_at
+    assert "password" not in response_data
