@@ -23,6 +23,7 @@ from tests.test_data import (
     ACCOUNTS_URL,
     AUTH_DATA_NOT_ACTIVE_USER,
     AUTH_DATA_ACTIVE_USER,
+    PROFILE_DATA,
 )
 
 
@@ -802,7 +803,7 @@ async def test_me_success(
     assert "password" not in response_data
 
 
-async def test_me_profile(
+async def test_me_profile_get(
     test_session: AsyncSession,
     test_client: AsyncClient,
     create_test_user: Callable,
@@ -833,3 +834,34 @@ async def test_me_profile(
     assert response_data["gender"] == profile.gender
     assert response_data["date_of_birth"] == profile.date_of_birth
     assert response_data["info"] == profile.info
+
+
+async def test_me_profile_patch_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + "/me/profile/",
+        data=PROFILE_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    profile = await test_session.scalar(
+        select(ProfileModel).where(ProfileModel.id == user.id)
+    )
+    assert profile is not None
+
+    assert PROFILE_DATA["first_name"] == profile.first_name
+    assert PROFILE_DATA["last_name"] == profile.last_name
+    assert PROFILE_DATA["gender"] == profile.gender
+    assert PROFILE_DATA["date_of_birth"] == profile.date_of_birth.isoformat()
+    assert PROFILE_DATA["info"] == profile.info
