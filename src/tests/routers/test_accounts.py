@@ -5,12 +5,17 @@ from unittest.mock import AsyncMock
 
 import jwt
 from httpx import AsyncClient
-from sqlalchemy import select, exists
+from sqlalchemy import select, exists, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import settings
 from database.enums.accounts import UserGroupEnum
-from database.models.accounts import UserModel, ActivationTokenModel, RefreshTokenModel
+from database.models.accounts import (
+    UserModel,
+    ActivationTokenModel,
+    RefreshTokenModel,
+    ResetTokenModel,
+)
 from security.jwt_manager import jwt_manager
 from tests.conftest import test_client
 from tests.test_data import (
@@ -424,3 +429,101 @@ async def test_token_refresh_incorrect_refresh_token(
         json={"refresh_token": "invalid_refresh_token"},
     )
     assert response.status_code == 401
+
+
+async def test_password_reset_request_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+
+    old_reset_token = ResetTokenModel(
+        user_id=user.id, expires_at=datetime.now(timezone.utc)
+    )
+
+    test_session.add(old_reset_token)
+    await test_session.commit()
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/request/", json={"email": user.email}
+    )
+
+    assert response.status_code == 200
+
+    new_reset_token = await test_session.scalar(
+        select(ResetTokenModel).where(ResetTokenModel.user_id == user.id)
+    )
+
+    assert new_reset_token is not None
+    assert old_reset_token.token != new_reset_token.token
+    assert (
+        await test_session.scalar(
+            select(func.count(ResetTokenModel.id)).where(
+                ResetTokenModel.user_id == user.id
+            )
+        )
+        == 1
+    )
+
+    email_sender_mock.send_password_reset_request.assert_called_once()
+
+
+async def test_password_reset_request_inactive_user(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_NOT_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+
+    old_reset_token = ResetTokenModel(
+        user_id=user.id, expires_at=datetime.now(timezone.utc)
+    )
+
+    test_session.add(old_reset_token)
+    await test_session.commit()
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/request/", json={"email": user.email}
+    )
+
+    assert response.status_code == 200
+
+    new_reset_token = await test_session.scalar(
+        select(ResetTokenModel).where(ResetTokenModel.user_id == user.id)
+    )
+
+    assert new_reset_token is not None
+    assert old_reset_token.token == new_reset_token.token
+    assert (
+        await test_session.scalar(
+            select(func.count(ResetTokenModel.id)).where(
+                ResetTokenModel.user_id == user.id
+            )
+        )
+        == 1
+    )
+
+    email_sender_mock.send_password_reset_request.assert_not_called()
+
+
+async def test_password_reset_request_user_do_not_exist(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    email_sender_mock: AsyncMock,
+) -> None:
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/request/", json={"email": "incorrect@gmail.com"}
+    )
+
+    assert response.status_code == 200
+
+    assert await test_session.scalar(select(func.count(ResetTokenModel.id))) == 0
+
+    email_sender_mock.send_password_reset_request.assert_not_called()
