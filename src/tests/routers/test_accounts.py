@@ -865,3 +865,42 @@ async def test_me_profile_patch_success(
     assert PROFILE_DATA["gender"] == profile.gender
     assert PROFILE_DATA["date_of_birth"] == profile.date_of_birth.isoformat()
     assert PROFILE_DATA["info"] == profile.info
+
+
+async def test_admin_user(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    user2_group = UserGroupEnum.USER
+    user2 = await create_test_user(
+        AUTH_DATA_NOT_ACTIVE_USER,
+        group_name=user2_group,
+    )
+
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.get(
+        ACCOUNTS_URL + "/admin/users/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    response_data = response.json()
+
+    assert len(response_data["users"]) == 2
+    assert response_data["users"][1]["id"] == user2.id
+    assert response_data["users"][1]["group"] == user2_group
+    assert response_data["users"][1]["email"] == user2.email
+    assert response_data["users"][1]["is_active"] == user2.is_active
+    assert (
+        datetime.fromisoformat(response_data["users"][1]["created_at"])
+        == user2.created_at
+    )
+    assert (
+        datetime.fromisoformat(response_data["users"][1]["updated_at"])
+        == user2.updated_at
+    )

@@ -8,7 +8,7 @@ AUTH_DATA_NOT_ACTIVE_USER = {
     "password": "Test12345!",
 }
 AUTH_DATA_ACTIVE_USER = {
-    "email": "user@test.com",
+    "email": "user1@test.com",
     "password": "Test12345!",
     "is_active": True,
 }
