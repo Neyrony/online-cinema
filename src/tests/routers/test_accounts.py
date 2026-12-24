@@ -16,6 +16,7 @@ from database.models.accounts import (
     RefreshTokenModel,
     ResetTokenModel,
     ProfileModel,
+    GroupModel,
 )
 from security.jwt_manager import jwt_manager
 from tests.conftest import test_client
@@ -904,3 +905,100 @@ async def test_admin_user(
         datetime.fromisoformat(response_data["users"][1]["updated_at"])
         == user2.updated_at
     )
+
+
+async def test_admin_users_group_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    user2 = await create_test_user(
+        AUTH_DATA_NOT_ACTIVE_USER,
+        group_name=UserGroupEnum.USER,
+    )
+
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_group = UserGroupEnum.MODERATOR
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/{user2.id}/group/",
+        json={"group": new_group},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    group_id = await test_session.scalar(
+        select(GroupModel.id).where(GroupModel.name == new_group)
+    )
+    await test_session.refresh(user2)
+
+    assert user2.group_id == group_id
+
+
+async def test_admin_users_group_change_to_yourself(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_group = UserGroupEnum.MODERATOR
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/{user.id}/group/",
+        json={"group": new_group},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 403
+
+    group_id = await test_session.scalar(
+        select(GroupModel.id).where(GroupModel.name == new_group)
+    )
+    await test_session.refresh(user)
+
+    assert user.group_id != group_id
+
+
+async def test_admin_users_group_user_not_found(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_group = UserGroupEnum.MODERATOR
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/999/group/",
+        json={"group": new_group},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+async def test_admin_users_group_group_not_exist(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_group = "not_existing_group"
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/999/group/",
+        json={"group": new_group},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 422
