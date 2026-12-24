@@ -668,3 +668,110 @@ async def test_password_reset_complete_invalid_token(
     assert response.status_code == 400
 
     email_sender_mock.send_password_reset_completed.assert_not_called()
+
+
+async def test_change_password_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_password = AUTH_DATA_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/change-password/",
+        json={
+            "old_password": AUTH_DATA_ACTIVE_USER["password"],
+            "new_password": new_password,
+        },
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    await test_session.refresh(user)
+
+    assert user.verify_password(new_password)
+    assert (
+        await test_session.scalar(
+            select(func.count(RefreshTokenModel.id)).where(
+                RefreshTokenModel.user_id == user.id
+            )
+        )
+        == 0
+    )
+
+
+async def test_change_password_same_password(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/change-password/",
+        json={
+            "old_password": AUTH_DATA_ACTIVE_USER["password"],
+            "new_password": AUTH_DATA_ACTIVE_USER["password"],
+        },
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+
+    assert (
+        await test_session.scalar(
+            select(func.count(RefreshTokenModel.id)).where(
+                RefreshTokenModel.user_id == user.id
+            )
+        )
+        == 1
+    )
+
+
+async def test_change_password_incorrect_new_password(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    new_password = AUTH_DATA_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/change-password/",
+        json={
+            "old_password": "incorrect_new_password",
+            "new_password": new_password,
+        },
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 400
+
+    await test_session.refresh(user)
+
+    assert not user.verify_password(new_password)
+
+    assert (
+        await test_session.scalar(
+            select(func.count(RefreshTokenModel.id)).where(
+                RefreshTokenModel.user_id == user.id
+            )
+        )
+        == 1
+    )
