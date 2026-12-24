@@ -527,3 +527,144 @@ async def test_password_reset_request_user_do_not_exist(
     assert await test_session.scalar(select(func.count(ResetTokenModel.id))) == 0
 
     email_sender_mock.send_password_reset_request.assert_not_called()
+
+
+async def test_password_reset_complete_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+    await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+
+    reset_token = ResetTokenModel(
+        user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(days=1)
+    )
+
+    test_session.add(reset_token)
+    await test_session.commit()
+
+    new_password = AUTH_DATA_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/complete/",
+        json={"token": reset_token.token, "new_password": new_password},
+    )
+
+    assert response.status_code == 200
+
+    await test_session.refresh(user)
+    assert user.verify_password(new_password)
+
+    assert await test_session.scalar(select(func.count(ResetTokenModel.id))) == 0
+    assert (
+        await test_session.scalar(
+            select(func.count(RefreshTokenModel.id)).where(
+                RefreshTokenModel.user_id == user.id
+            )
+        )
+        == 0
+    )
+
+    email_sender_mock.send_password_reset_completed.assert_called_once()
+
+
+async def test_password_reset_complete_expired_token(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+    await test_login(auth_data=AUTH_DATA_ACTIVE_USER)
+
+    reset_token = ResetTokenModel(
+        user_id=user.id, expires_at=datetime.now(timezone.utc) - timedelta(days=1)
+    )
+
+    test_session.add(reset_token)
+    await test_session.commit()
+
+    new_password = AUTH_DATA_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/complete/",
+        json={"token": reset_token.token, "new_password": new_password},
+    )
+
+    assert response.status_code == 400
+
+    await test_session.refresh(user)
+    assert not user.verify_password(new_password)
+
+    assert await test_session.scalar(select(func.count(ResetTokenModel.id))) == 1
+    assert (
+        await test_session.scalar(
+            select(func.count(RefreshTokenModel.id)).where(
+                RefreshTokenModel.user_id == user.id
+            )
+        )
+        == 2
+    )
+
+    email_sender_mock.send_password_reset_completed.assert_not_called()
+
+
+async def test_password_reset_complete_not_active_user(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    user = await create_test_user(
+        data=AUTH_DATA_NOT_ACTIVE_USER, group_name=UserGroupEnum.USER
+    )
+    reset_token = ResetTokenModel(
+        user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(days=1)
+    )
+
+    test_session.add(reset_token)
+    await test_session.commit()
+
+    new_password = AUTH_DATA_NOT_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/complete/",
+        json={"token": reset_token.token, "new_password": new_password},
+    )
+
+    assert response.status_code == 403
+
+    await test_session.refresh(user)
+    assert not user.verify_password(new_password)
+
+    assert await test_session.scalar(select(func.count(ResetTokenModel.id))) == 1
+
+    email_sender_mock.send_password_reset_completed.assert_not_called()
+
+
+async def test_password_reset_complete_invalid_token(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    new_password = AUTH_DATA_NOT_ACTIVE_USER["password"] + "67890"
+
+    response = await test_client.post(
+        ACCOUNTS_URL + "/password-reset/complete/",
+        json={"token": "invalid_token", "new_password": new_password},
+    )
+
+    assert response.status_code == 400
+
+    email_sender_mock.send_password_reset_completed.assert_not_called()
