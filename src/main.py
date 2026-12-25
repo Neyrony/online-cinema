@@ -1,13 +1,20 @@
 from fastapi import FastAPI
 
-app = FastAPI()
+from lifespan import lifespan
+from routers.accounts import router as account_router
+from routers.activities import router as activity_router
 
+app = FastAPI(
+    title="Online cinema",
+    description="REST API for an online cinema platform with "
+    "authentication, movie browsing, cart, orders, and payments.",
+    version="1.0.0",
+    lifespan=lifespan,
+)
 
-@app.get("/")
-async def root():
-    return {"message": "Hello World"}
+api_version_prefix = "/api/v1"
 
-
-@app.get("/hello/{name}")
-async def say_hello(name: str):
-    return {"message": f"Hello {name}"}
+app.include_router(
+    account_router, prefix=f"{api_version_prefix}/accounts", tags=["accounts"]
+)
+app.include_router(activity_router, prefix=api_version_prefix, tags=["activities"])

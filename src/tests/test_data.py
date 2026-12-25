@@ -1,0 +1,25 @@
+from datetime import datetime, timezone
+
+from database.enums.accounts import GenderEnum
+from main import api_version_prefix
+
+AUTH_DATA_NOT_ACTIVE_USER = {
+    "email": "user@test.com",
+    "password": "Test12345!",
+}
+AUTH_DATA_ACTIVE_USER = {
+    "email": "user1@test.com",
+    "password": "Test12345!",
+    "is_active": True,
+}
+
+PROFILE_DATA = {
+    "first_name": "Test",
+    "last_name": "User",
+    "gender": GenderEnum.MALE,
+    "date_of_birth": datetime.now(timezone.utc).date().isoformat(),
+    "info": "Test info",
+}
+
+ACCOUNTS_URL = f"{api_version_prefix}/accounts"
+ACTIVITIES_URL = api_version_prefix

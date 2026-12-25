@@ -1,0 +1,65 @@
+from typing import Callable
+
+import pytest
+from httpx import AsyncClient
+
+from database.enums.accounts import UserGroupEnum
+from tests.test_data import (
+    ACCOUNTS_URL,
+    AUTH_DATA_ACTIVE_USER,
+)
+
+USER_ENDPOINTS = [
+    ("POST", ACCOUNTS_URL + "/logout/"),
+    ("POST", ACCOUNTS_URL + "/logout-all/"),
+    ("POST", ACCOUNTS_URL + "/change-password/"),
+    ("GET", ACCOUNTS_URL + "/me/"),
+    ("GET", ACCOUNTS_URL + "/me/profile/"),
+    ("PATCH", ACCOUNTS_URL + "/me/profile/"),
+    ("GET", ACCOUNTS_URL + "/admin/users/"),
+    ("PATCH", ACCOUNTS_URL + "/admin/users/1/group/"),
+    ("PATCH", ACCOUNTS_URL + "/admin/users/1/activate/"),
+]
+
+MODERATOR_ENDPOINTS = []
+
+ADMIN_ENDPOINTS = [
+    ("GET", ACCOUNTS_URL + "/admin/users/"),
+    ("PATCH", ACCOUNTS_URL + "/admin/users/1/group/"),
+    ("PATCH", ACCOUNTS_URL + "/admin/users/1/activate/"),
+]
+
+
+@pytest.mark.parametrize(("method", "url"), USER_ENDPOINTS)
+async def test_authentication_required(
+    test_client: AsyncClient, method: str, url: str
+) -> None:
+    response = await test_client.request(method, url)
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "url"), ADMIN_ENDPOINTS)
+async def test_admin_required(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    method: str,
+    url: str,
+) -> None:
+    await create_test_user(data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER)
+    user_access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))[
+        "access_token"
+    ]
+
+    moderator_auth_data = AUTH_DATA_ACTIVE_USER | {"email": "user2@test.com"}
+
+    await create_test_user(data=moderator_auth_data, group_name=UserGroupEnum.MODERATOR)
+    moderator_access_token = (await test_login(auth_data=moderator_auth_data))[
+        "access_token"
+    ]
+
+    for access_token in (user_access_token, moderator_access_token):
+        response = await test_client.request(
+            method, url, headers={"Authorization": f"Bearer {access_token}"}
+        )
+        assert response.status_code == 403

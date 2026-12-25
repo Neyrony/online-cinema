@@ -1,0 +1,113 @@
+services:
+  test_web:
+    build:
+      context: .
+      target: test
+    container_name: test_fastapi_backend
+    command: pytest -s --cov=src --cov-fail-under=75 --cov-report=term-missing src/
+    env_file:
+      - .env.test.sample
+    environment:
+      - COVERAGE_FILE=/tmp/.coverage
+    restart: "no"
+    depends_on:
+      test_db:
+        condition: service_healthy
+      test_migrator:
+        condition: service_completed_successfully
+      test_mailpit:
+        condition: service_healthy
+      test_s3_mc:
+        condition: service_completed_successfully
+      test_mongo:
+        condition: service_healthy
+    networks:
+      - test_online_cinema_network
+
+  test_migrator:
+    build:
+      context: .
+      target: base
+    container_name: test_alembic_migrator
+    command: alembic upgrade head
+    env_file:
+      - .env.test.sample
+    restart: "no"
+    depends_on:
+      test_db:
+        condition: service_healthy
+    networks:
+      - test_online_cinema_network
+
+  test_db:
+    image: postgres:16
+    container_name: test_postgres_db
+    env_file:
+      - .env.test.sample
+    restart: always
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test_online_cinema_network
+
+  test_mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8025/api/v1/info >/dev/null || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test_online_cinema_network
+
+  test_s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    container_name: test_s3_rustfs
+    environment:
+      - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY}
+      - RUSTFS_SECRET_KEY=${S3_SECRET_KEY}
+    healthcheck:
+      test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test_online_cinema_network
+
+  test_s3_mc:
+    image: rustfs/rc:latest
+    container_name: test_s3_rustfs_rc
+    entrypoint: >
+      sh -c "
+      rc alias set myrustfs http://test_s3:9000 ${S3_ACCESS_KEY} ${S3_SECRET_KEY} &&
+      rc bucket create --ignore-existing myrustfs/${S3_BUCKET_NAME} &&
+      rc bucket anonymous set download myrustfs/${S3_BUCKET_NAME}
+      "
+    depends_on:
+      test_s3:
+        condition: service_healthy
+    networks:
+      - test_online_cinema_network
+
+  test_mongo:
+    image: mongo:7
+    container_name: test_mongo_db
+    restart: unless-stopped
+    env_file:
+      - .env.test.sample
+    healthcheck:
+      test: [ "CMD-SHELL", "mongosh --quiet -u \"$MONGO_INITDB_ROOT_USERNAME\" -p \"$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok' | grep -q 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test_online_cinema_network
+
+networks:
+  test_online_cinema_network:
+    driver: bridge

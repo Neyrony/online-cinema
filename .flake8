@@ -3,6 +3,8 @@ max-line-length = 88
 extend-ignore = E203, W503
 exclude =
     .git,
-    .venv,
-    .env,
     __pycache__,
+    .venv,
+    src/database/migrations/versions
+per-file-ignores =
+    src/database/migrations/env.py: F401
