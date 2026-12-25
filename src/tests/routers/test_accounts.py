@@ -1002,3 +1002,79 @@ async def test_admin_users_group_group_not_exist(
     )
 
     assert response.status_code == 422
+
+
+async def test_activate_user_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    user2 = await create_test_user(
+        AUTH_DATA_NOT_ACTIVE_USER,
+        group_name=UserGroupEnum.USER,
+    )
+    activation_token = ActivationTokenModel(
+        user_id=user2.id, expires_at=datetime.now(timezone.utc) + timedelta(days=1)
+    )
+
+    test_session.add(activation_token)
+    await test_session.commit()
+
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/{user2.id}/activate/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    await test_session.refresh(user2)
+    assert user2.is_active
+    assert not await test_session.scalar(
+        select(exists().where(ActivationTokenModel.user_id == user2.id))
+    )
+    email_sender_mock.send_activation_email_completed.assert_called_once()
+
+
+async def test_activate_user_already_active(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    user2 = await create_test_user(
+        AUTH_DATA_ACTIVE_USER | {"email": "user2@gmail.com"},
+        group_name=UserGroupEnum.USER,
+    )
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + f"/admin/users/{user2.id}/activate/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 409
+    email_sender_mock.send_activation_email_completed.assert_not_called()
+
+
+async def test_activate_user_not_exist(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    email_sender_mock: AsyncMock,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.ADMIN)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.patch(
+        ACCOUNTS_URL + "/admin/users/999/activate/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+    email_sender_mock.send_activation_email_completed.assert_not_called()
