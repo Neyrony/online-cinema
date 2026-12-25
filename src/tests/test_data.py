@@ -22,3 +22,4 @@ PROFILE_DATA = {
 }
 
 ACCOUNTS_URL = f"{api_version_prefix}/accounts"
+ACTIVITIES_URL = api_version_prefix
