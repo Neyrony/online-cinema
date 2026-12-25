@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from httpx_ws.transport import ASGIWebSocketTransport
 from pymongo import AsyncMongoClient
 from sqlalchemy import text, select
@@ -52,7 +52,7 @@ async def clean_postgres(test_session):
 @pytest_asyncio.fixture
 async def test_client() -> AsyncGenerator[AsyncClient, None]:
     async with LifespanManager(app) as manager:
-        transport = ASGITransport(app=manager.app)
+        transport = ASGIWebSocketTransport(app=manager.app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
 
@@ -106,11 +106,3 @@ async def test_login(
         return response.json()
 
     return auth_tokens
-
-
-@pytest_asyncio.fixture
-async def test_ws_client():
-    async with LifespanManager(app) as manager:
-        transport = ASGIWebSocketTransport(app=manager.app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
