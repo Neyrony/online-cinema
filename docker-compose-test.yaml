@@ -6,7 +6,7 @@ services:
     container_name: test_fastapi_backend
     command: pytest -s --cov=src --cov-fail-under=75 --cov-report=term-missing src/
     env_file:
-      - .env.test
+      - .env.test.sample
     environment:
       - COVERAGE_FILE=/tmp/.coverage
     restart: "no"
@@ -31,7 +31,7 @@ services:
     container_name: test_alembic_migrator
     command: alembic upgrade head
     env_file:
-      - .env.test
+      - .env.test.sample
     restart: "no"
     depends_on:
       test_db:
@@ -43,7 +43,7 @@ services:
     image: postgres:16
     container_name: test_postgres_db
     env_file:
-      - .env.test
+      - .env.test.sample
     restart: always
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
@@ -99,7 +99,7 @@ services:
     container_name: test_mongo_db
     restart: unless-stopped
     env_file:
-      - .env.test
+      - .env.test.sample
     healthcheck:
       test: [ "CMD-SHELL", "mongosh --quiet -u \"$MONGO_INITDB_ROOT_USERNAME\" -p \"$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok' | grep -q 1" ]
       interval: 10s
