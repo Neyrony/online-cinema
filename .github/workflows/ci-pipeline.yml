@@ -39,4 +39,4 @@ jobs:
         uses: actions/checkout@v4
       - name: Run tests
         run: |
-          docker compose --env-file .env.test -f docker-compose-test.yaml run --rm --build test_web
+          docker compose --env-file .env.test.sample -f docker-compose-test.yaml run --rm --build test_web
