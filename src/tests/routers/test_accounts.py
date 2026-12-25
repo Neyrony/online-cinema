@@ -19,7 +19,6 @@ from database.models.accounts import (
     GroupModel,
 )
 from security.jwt_manager import jwt_manager
-from tests.conftest import test_client
 from tests.test_data import (
     ACCOUNTS_URL,
     AUTH_DATA_NOT_ACTIVE_USER,
@@ -977,7 +976,7 @@ async def test_admin_users_group_user_not_found(
     new_group = UserGroupEnum.MODERATOR
 
     response = await test_client.patch(
-        ACCOUNTS_URL + f"/admin/users/999/group/",
+        ACCOUNTS_URL + "/admin/users/999/group/",
         json={"group": new_group},
         headers={"Authorization": f"Bearer {access_token}"},
     )
@@ -996,7 +995,7 @@ async def test_admin_users_group_group_not_exist(
     new_group = "not_existing_group"
 
     response = await test_client.patch(
-        ACCOUNTS_URL + f"/admin/users/999/group/",
+        ACCOUNTS_URL + "/admin/users/999/group/",
         json={"group": new_group},
         headers={"Authorization": f"Bearer {access_token}"},
     )
