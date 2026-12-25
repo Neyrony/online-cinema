@@ -31,3 +31,12 @@ jobs:
         run: poetry run black --check src/
       - name: MyPy checking
         run: poetry run mypy src/
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy project
+        uses: actions/checkout@v4
+      - name: Run tests
+        run: |
+          docker compose --env-file .env.test -f docker-compose-test.yaml run --rm --build test_web
