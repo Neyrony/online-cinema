@@ -1,11 +1,12 @@
-from typing import AsyncGenerator, Callable, Any, Awaitable
+from typing import AsyncGenerator, Callable, Any, Awaitable, AsyncIterator
 from unittest.mock import AsyncMock
 
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
-from httpx import AsyncClient
-from httpx_ws.transport import ASGIWebSocketTransport
+from fastapi import FastAPI
+from httpx import AsyncClient, ASGITransport
 from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy import text, select
 from sqlalchemy.ext.asyncio import AsyncSession as AsyncSessionType
 
@@ -25,8 +26,8 @@ from tests.test_data import ACCOUNTS_URL
 async def clean_mongo():
     yield
 
-    async with AsyncMongoClient(settings.MONGO_URI) as client:
-        db = client[settings.MONGO_DATABASE]
+    async with AsyncMongoClient(settings.mongo_database_url) as client:
+        db = client[settings.MONGO_INITDB_DATABASE]
 
         for collection in await db.list_collection_names():
             await db[collection].delete_many({})
@@ -50,11 +51,23 @@ async def clean_postgres(test_session):
 
 
 @pytest_asyncio.fixture
-async def test_client() -> AsyncGenerator[AsyncClient, None]:
+async def test_app() -> AsyncIterator[FastAPI]:
     async with LifespanManager(app) as manager:
-        transport = ASGIWebSocketTransport(app=manager.app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client
+        yield manager.app
+
+
+@pytest_asyncio.fixture
+async def test_client(test_app: FastAPI) -> AsyncGenerator[AsyncClient, None]:
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+@pytest_asyncio.fixture
+async def test_mongo_db(clean_mongo: None) -> AsyncIterator[AsyncDatabase]:
+    async with AsyncMongoClient(settings.mongo_database_url) as client:
+        db = client[settings.MONGO_INITDB_DATABASE]
+        yield db
 
 
 @pytest_asyncio.fixture
