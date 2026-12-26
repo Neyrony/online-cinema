@@ -156,3 +156,26 @@ class CommentReactionModel(Base):
         back_populates="comment_reactions",
         lazy="raise",
     )
+
+
+class MovieReactionModel(Base):
+    __tablename__ = "movie_reactions"
+
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    is_liked: Mapped[bool] = mapped_column()
+
+    movie: Mapped["MovieModel"] = relationship(
+        back_populates="reactions",
+        lazy="raise",
+    )
+    user: Mapped["UserModel"] = relationship(
+        back_populates="movie_reactions",
+        lazy="raise",
+    )
