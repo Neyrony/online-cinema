@@ -16,6 +16,17 @@ from database.models.accounts import (  # noqa: F401
     UserModel,
 )
 from database.models.base import Base
+from database.models.movies import (  # noqa: F401
+    StarModel,
+    GenreModel,
+    DirectorModel,
+    CertificationModel,
+    CommentModel,
+    CommentReactionModel,
+    MovieReactionModel,
+    MovieRateModel,
+    MovieModel,
+)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
