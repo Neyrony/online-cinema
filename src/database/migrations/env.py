@@ -7,6 +7,14 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from config.settings import settings
+from database.models.accounts import (  # noqa: F401
+    ActivationTokenModel,
+    GroupModel,
+    ProfileModel,
+    RefreshTokenModel,
+    ResetTokenModel,
+    UserModel,
+)
 from database.models.base import Base
 
 # this is the Alembic Config object, which provides
