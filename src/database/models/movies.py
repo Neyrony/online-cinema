@@ -5,6 +5,7 @@ from sqlalchemy import (
     Table,
     Column,
     ForeignKey,
+    CheckConstraint,
     DateTime,
     func,
 )
@@ -178,4 +179,29 @@ class MovieReactionModel(Base):
     user: Mapped["UserModel"] = relationship(
         back_populates="movie_reactions",
         lazy="raise",
+    )
+
+
+class MovieRateModel(Base):
+    __tablename__ = "movie_rates"
+
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    score: Mapped[int] = mapped_column()
+
+    user: Mapped["UserModel"] = relationship(
+        back_populates="movie_rates",
+        lazy="raise",
+    )
+    movie: Mapped["MovieModel"] = relationship(
+        back_populates="movie_rates",
+        lazy="raise",
+    )
+
+    __table_args__ = (
+        CheckConstraint("1 <= score AND score <= 10", name="ck_score_range"),
     )
