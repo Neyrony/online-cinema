@@ -1,8 +1,12 @@
+from datetime import datetime
+
 from sqlalchemy import (
     VARCHAR,
     Table,
     Column,
     ForeignKey,
+    DateTime,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -94,3 +98,39 @@ class CertificationModel(Base):
         back_populates="certification",
         lazy="raise",
     )
+
+
+class CommentModel(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    content: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE")
+    )
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+    parent: Mapped["CommentModel | None"] = relationship(
+        back_populates="children",
+        lazy="raise",
+        remote_side=[id],
+    )
+    children: Mapped[list["CommentModel"]] = relationship(
+        back_populates="parent",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    movie: Mapped["MovieModel"] = relationship(back_populates="comments", lazy="raise")
+    reactions: Mapped[list["CommentReactionModel"]] = relationship(
+        back_populates="comment",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    user: Mapped["UserModel"] = relationship(back_populates="comments", lazy="raise")
