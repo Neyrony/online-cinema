@@ -1,10 +1,15 @@
+import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     VARCHAR,
     Table,
     Column,
     ForeignKey,
+    Uuid,
+    Numeric,
+    UniqueConstraint,
     CheckConstraint,
     DateTime,
     func,
@@ -204,4 +209,88 @@ class MovieRateModel(Base):
 
     __table_args__ = (
         CheckConstraint("1 <= score AND score <= 10", name="ck_score_range"),
+    )
+
+
+class MovieModel(Base):
+    __tablename__ = "movies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False),
+        unique=True,
+        index=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    name: Mapped[str] = mapped_column(VARCHAR(255), index=True)
+    year: Mapped[int]
+    time: Mapped[int]
+    imdb: Mapped[float]
+    votes: Mapped[int] = mapped_column(default=0)
+    meta_score: Mapped[float | None]
+    gross: Mapped[float | None]
+    description: Mapped[str]
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    certification_id: Mapped[int] = mapped_column(
+        ForeignKey("certifications.id", ondelete="RESTRICT"),
+    )
+
+    certification: Mapped["CertificationModel"] = relationship(
+        back_populates="movies",
+        lazy="raise",
+    )
+    genres: Mapped[list["GenreModel"]] = relationship(
+        back_populates="movies",
+        lazy="raise",
+        secondary=movies_genres_table,
+        passive_deletes=True,
+    )
+    stars: Mapped[list["StarModel"]] = relationship(
+        back_populates="movies",
+        lazy="raise",
+        secondary=movies_stars_table,
+        passive_deletes=True,
+    )
+    directors: Mapped[list["DirectorModel"]] = relationship(
+        back_populates="movies",
+        lazy="raise",
+        secondary=movies_directors_table,
+        passive_deletes=True,
+    )
+    comments: Mapped[list["CommentModel"]] = relationship(
+        back_populates="movie",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    reactions: Mapped[list["MovieReactionModel"]] = relationship(
+        back_populates="movie",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    movie_rates: Mapped[list["MovieRateModel"]] = relationship(
+        back_populates="movie",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    users_favorite: Mapped[list["UserModel"]] = relationship(
+        back_populates="favorite_movies",
+        lazy="raise",
+        secondary=users_favorite_movies_table,
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("name", "year", "time", name="uq_movies_name_year_time"),
+        CheckConstraint("time > 0", name="ck_movies_time_positive"),
+        CheckConstraint("0 <= imdb AND imdb <= 10", name="ck_movies_imdb_range"),
+        CheckConstraint(
+            "meta_score IS NULL OR (0 <= meta_score AND meta_score <= 100)",
+            name="ck_movies_meta_score_range",
+        ),
+        CheckConstraint("votes >= 0", name="ck_movies_votes_positive"),
+        CheckConstraint("gross IS NULL OR gross >= 0", name="ck_movies_gross_positive"),
+        CheckConstraint("price >= 0", name="ck_movies_price_non_negative"),
     )
