@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from database.enums.accounts import UserGroupEnum, GenderEnum
 from database.models.base import Base
+from database.models.movies import MovieModel
 from security.password import hash_password, verify_password as verify_user_password
 from validation.accounts import validate_email_correctness, validate_password_strength
 
@@ -61,6 +62,36 @@ class UserModel(Base):
         back_populates="user",
         lazy="raise",
         cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    comment_reactions: Mapped[list["CommentReactionModel"]] = relationship(
+        back_populates="user",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    movie_reactions: Mapped[list["MovieReactionModel"]] = relationship(
+        back_populates="user",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    movie_rates: Mapped[list["MovieRateModel"]] = relationship(
+        back_populates="user",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    comments: Mapped[list["CommentModel"]] = relationship(
+        back_populates="user",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    favorite_movies: Mapped[list["MovieModel"]] = relationship(
+        back_populates="users_favorite",
+        lazy="raise",
+        secondary="movies_user_favorites",
         passive_deletes=True,
     )
 
