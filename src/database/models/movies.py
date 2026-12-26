@@ -134,3 +134,25 @@ class CommentModel(Base):
         passive_deletes=True,
     )
     user: Mapped["UserModel"] = relationship(back_populates="comments", lazy="raise")
+
+
+class CommentReactionModel(Base):
+    __tablename__ = "comment_reactions"
+
+    comment_id: Mapped[int] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    is_liked: Mapped[bool] = mapped_column()
+    comment: Mapped["CommentModel"] = relationship(
+        back_populates="reactions",
+        lazy="raise",
+    )
+    user: Mapped["UserModel"] = relationship(
+        back_populates="comment_reactions",
+        lazy="raise",
+    )
