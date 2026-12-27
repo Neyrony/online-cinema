@@ -11,9 +11,11 @@ from crud.movies.genres import (
     create_genre_by_data,
     get_genre_by_id,
     update_genre,
+    delete_genre_model,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.genres import (
     PaginatedGenreDetailed,
     GenreInfo,
@@ -160,3 +162,27 @@ async def partially_update_genre(
     await db.commit()
 
     return genre
+
+
+@router.delete(
+    "/{genre_id}/",
+    status_code=status.HTTP_200_OK,
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Genre not found"}}
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def delete_genre(db: SessionDep, genre_id: int):
+    genre = await get_genre_by_id(db=db, genre_id=genre_id)
+
+    if genre is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Genre not found"
+        )
+
+    await delete_genre_model(db=db, genre=genre)
+
+    await db.commit()
+
+    return {"message": "Genre has successfully been deleted"}
