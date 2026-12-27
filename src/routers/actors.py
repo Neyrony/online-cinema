@@ -10,10 +10,16 @@ from crud.movies.actors import (
     get_actor_by_name,
     create_actor_by_data,
     get_actor_by_id,
+    update_actor,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
-from schemas.movies.actors import PaginatedActorDetailed, ActorInfo, ActorBase
+from schemas.movies.actors import (
+    PaginatedActorDetailed,
+    ActorInfo,
+    ActorBase,
+    ActorPartialUpdate,
+)
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
 
@@ -109,5 +115,41 @@ async def get_actor(db: SessionDep, actor_id: int):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
         )
+
+    return actor
+
+
+@router.patch(
+    "/{actor_id}/",
+    response_model=ActorInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Actor not found"},
+            409: {"description": "Actor with this name already exists"},
+        }
+    ),
+)
+async def partially_update_actor(
+    db: SessionDep, actor_id: int, actor_data: ActorPartialUpdate
+):
+    actor = await get_actor_by_id(db=db, actor_id=actor_id)
+
+    if actor is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
+        )
+
+    if actor_data.name is not None:
+        actor_by_name = await get_actor_by_name(db=db, name=actor_data.name)
+
+        if actor_by_name is not None and actor_by_name.id != actor_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Actor with this name already exists",
+            )
+
+    actor = await update_actor(db=db, actor_data=actor_data, actor=actor)
+
+    await db.commit()
 
     return actor
