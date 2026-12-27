@@ -4,6 +4,17 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import GenreModel, movies_genres_table
+from schemas.movies.genres import GenreBase
+
+
+async def get_genre_by_id(db: AsyncSession, genre_id: int) -> GenreModel | None:
+    return await db.get(GenreModel, genre_id)
+
+
+async def get_genre_by_name(db: AsyncSession, name: str) -> GenreModel | None:
+    return await db.scalar(
+        select(GenreModel).where(func.lower(GenreModel.name) == name.lower())
+    )
 
 
 async def get_genres_with_pagination_and_movie_count(
@@ -29,3 +40,12 @@ async def get_genres_with_pagination_and_movie_count(
 
 async def get_amount_of_genres(db: AsyncSession) -> int:
     return await db.scalar(select(func.count(GenreModel.id))) or 0
+
+
+async def create_genre(db: AsyncSession, genre_data: GenreBase) -> GenreModel:
+    genre = GenreModel(**genre_data.model_dump())
+
+    db.add(genre)
+    await db.flush()
+
+    return genre
