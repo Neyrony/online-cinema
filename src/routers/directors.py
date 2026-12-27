@@ -5,9 +5,7 @@ from fastapi import APIRouter, HTTPException, status, Request
 
 from config.dependencies import SessionDep
 from crud.movies.directors import (
-    delete_director_model,
     get_director_by_id,
-    update_director,
     get_director_by_name,
     create_director_by_data,
     get_directors_with_pagination,
@@ -15,9 +13,7 @@ from crud.movies.directors import (
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
-from schemas.base import MessageResponse
 from schemas.movies.directors import (
-    DirectorPartialUpdate,
     DirectorInfo,
     DirectorBase,
     PaginatedDirectorDetailed,
@@ -101,3 +97,21 @@ async def create_director(db: SessionDep, director_data: DirectorBase):
     return director
 
 
+@router.get(
+    "/{director_id}/",
+    response_model=DirectorInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Director not found"},
+        }
+    ),
+)
+async def get_director(db: SessionDep, director_id: int):
+    director = await get_director_by_id(db=db, director_id=director_id)
+
+    if director is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
+        )
+
+    return director
