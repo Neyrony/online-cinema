@@ -9,6 +9,7 @@ from crud.movies.actors import (
     get_amount_of_actors,
     get_actor_by_name,
     create_actor_by_data,
+    get_actor_by_id,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
@@ -88,5 +89,25 @@ async def create_actor(db: SessionDep, actor_data: ActorBase):
     actor = await create_actor_by_data(db=db, actor_data=actor_data)
 
     await db.commit()
+
+    return actor
+
+
+@router.get(
+    "/{actor_id}/",
+    response_model=ActorInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Actor not found"},
+        }
+    ),
+)
+async def get_actor(db: SessionDep, actor_id: int):
+    actor = await get_actor_by_id(db=db, actor_id=actor_id)
+
+    if actor is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
+        )
 
     return actor
