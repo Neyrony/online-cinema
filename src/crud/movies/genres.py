@@ -4,7 +4,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import GenreModel, movies_genres_table
-from schemas.movies.genres import GenreBase
+from schemas.movies.genres import GenreBase, GenrePartialUpdate
 
 
 async def get_genre_by_id(db: AsyncSession, genre_id: int) -> GenreModel | None:
@@ -47,5 +47,18 @@ async def create_genre_by_data(db: AsyncSession, genre_data: GenreBase) -> Genre
 
     db.add(genre)
     await db.flush()
+
+    return genre
+
+
+async def update_genre(
+    db: AsyncSession, genre: GenreModel, genre_data: GenrePartialUpdate
+) -> GenreModel:
+    data = genre_data.model_dump(exclude_unset=True, exclude_none=True)
+
+    name = data.get("name")
+    if name is not None:
+        genre.name = name
+        await db.flush()
 
     return genre
