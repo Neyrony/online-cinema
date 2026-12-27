@@ -10,10 +10,16 @@ from crud.movies.genres import (
     get_genre_by_name,
     create_genre_by_data,
     get_genre_by_id,
+    update_genre,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
-from schemas.movies.genres import PaginatedGenreDetailed, GenreInfo, GenreBase
+from schemas.movies.genres import (
+    PaginatedGenreDetailed,
+    GenreInfo,
+    GenreBase,
+    GenrePartialUpdate,
+)
 
 router = APIRouter()
 
@@ -114,5 +120,43 @@ async def get_genre(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Genre not found",
         )
+
+    return genre
+
+
+@router.patch(
+    "/{genre_id}/",
+    response_model=GenreInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Genre not found"},
+            409: {"description": "Genre with this name already exists"},
+        }
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def partially_update_genre(
+    db: SessionDep, genre_id: int, genre_data: GenrePartialUpdate
+):
+    genre = await get_genre_by_id(db=db, genre_id=genre_id)
+
+    if genre is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Genre not found",
+        )
+
+    if genre_data.name is not None:
+        genre_by_name = await get_genre_by_name(db=db, name=genre_data.name)
+
+        if genre_by_name is not None and genre_by_name.id != genre.id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Genre with this name already exists",
+            )
+
+    genre = await update_genre(db=db, genre=genre, genre_data=genre_data)
+
+    await db.commit()
 
     return genre
