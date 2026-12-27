@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, status, Request
 from config.dependencies import SessionDep
 from crud.movies.directors import (
     get_director_by_id,
+    update_director,
     get_director_by_name,
     create_director_by_data,
     get_directors_with_pagination,
@@ -14,6 +15,7 @@ from crud.movies.directors import (
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
 from schemas.movies.directors import (
+    DirectorPartialUpdate,
     DirectorInfo,
     DirectorBase,
     PaginatedDirectorDetailed,
@@ -113,5 +115,43 @@ async def get_director(db: SessionDep, director_id: int):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
         )
+
+    return director
+
+
+@router.patch(
+    "/{director_id}/",
+    response_model=DirectorInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Director not found"},
+            409: {"description": "Director with this name already exists"},
+        }
+    ),
+)
+async def partially_update_director(
+    db: SessionDep, director_id: int, director_data: DirectorPartialUpdate
+):
+    director = await get_director_by_id(db=db, director_id=director_id)
+
+    if director is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
+        )
+
+    if director_data.name is not None:
+        director_by_name = await get_director_by_name(db=db, name=director_data.name)
+
+        if director_by_name is not None and director_by_name.id != director_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Director with this name already exists",
+            )
+
+    director = await update_director(
+        db=db, director_data=director_data, director=director
+    )
+
+    await db.commit()
 
     return director
