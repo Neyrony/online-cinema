@@ -50,3 +50,8 @@ async def update_actor(
         await db.flush()
 
     return actor
+
+
+async def delete_actor_model(db: AsyncSession, actor: StarModel) -> None:
+    await db.delete(actor)
+    await db.flush()
