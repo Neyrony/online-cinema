@@ -5,12 +5,21 @@ from fastapi import APIRouter, HTTPException, status, Request
 
 from config.dependencies import SessionDep
 from crud.movies.directors import (
+    delete_director_model,
+    get_director_by_id,
+    update_director,
+    get_director_by_name,
+    create_director_by_data,
     get_directors_with_pagination,
     get_amount_of_directors,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.directors import (
+    DirectorPartialUpdate,
+    DirectorInfo,
+    DirectorBase,
     PaginatedDirectorDetailed,
 )
 
@@ -66,3 +75,29 @@ async def get_director_paginated_list(
         total_pages=total_pages,
         total_items=total_directors,
     )
+
+
+@router.post(
+    "/",
+    response_model=DirectorInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses=dict[int | str, dict[str, Any]](
+        {409: {"description": "Director with this name already exists"}}
+    ),
+)
+async def create_director(db: SessionDep, director_data: DirectorBase):
+    director = await get_director_by_name(db=db, name=director_data.name)
+
+    if director is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Director with this name already exists",
+        )
+
+    director = await create_director_by_data(db=db, director_data=director_data)
+
+    await db.commit()
+
+    return director
+
+
