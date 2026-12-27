@@ -7,6 +7,12 @@ from database.models.movies import DirectorModel
 from schemas.movies.directors import DirectorBase
 
 
+async def get_director_by_id(
+    db: AsyncSession, director_id: int
+) -> DirectorModel | None:
+    return await db.get(DirectorModel, director_id)
+
+
 async def get_director_by_name(db: AsyncSession, name: str) -> DirectorModel | None:
     return await db.scalar(
         select(DirectorModel).where(func.lower(DirectorModel.name) == name.lower())
