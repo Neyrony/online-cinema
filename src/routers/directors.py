@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, status, Request
 
 from config.dependencies import SessionDep
 from crud.movies.directors import (
+    delete_director_model,
     get_director_by_id,
     update_director,
     get_director_by_name,
@@ -14,6 +15,7 @@ from crud.movies.directors import (
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.directors import (
     DirectorPartialUpdate,
     DirectorInfo,
@@ -155,3 +157,26 @@ async def partially_update_director(
     await db.commit()
 
     return director
+
+
+@router.delete(
+    "/{director_id}/",
+    status_code=status.HTTP_200_OK,
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Director not found"}}
+    ),
+)
+async def delete_director(db: SessionDep, director_id: int):
+    director = await get_director_by_id(db=db, director_id=director_id)
+
+    if director is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
+        )
+
+    await delete_director_model(db=db, director=director)
+
+    await db.commit()
+
+    return {"message": "Director has successfully been deleted"}
