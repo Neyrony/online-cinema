@@ -7,6 +7,10 @@ from database.models.movies import StarModel
 from schemas.movies.actors import ActorBase
 
 
+async def get_actor_by_id(db: AsyncSession, actor_id: int) -> StarModel | None:
+    return await db.get(StarModel, actor_id)
+
+
 async def get_actor_by_name(db: AsyncSession, name: str) -> StarModel | None:
     return await db.scalar(
         select(StarModel).where(func.lower(StarModel.name) == name.lower())
