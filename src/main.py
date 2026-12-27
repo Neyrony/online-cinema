@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from lifespan import lifespan
 from routers.accounts import router as account_router
 from routers.activities import router as activity_router
+from routers.genres import router as genre_router
 
 app = FastAPI(
     title="Online cinema",
@@ -18,3 +19,4 @@ app.include_router(
     account_router, prefix=f"{api_version_prefix}/accounts", tags=["accounts"]
 )
 app.include_router(activity_router, prefix=api_version_prefix, tags=["activities"])
+app.include_router(genre_router, prefix=f"{api_version_prefix}/genres", tags=["genres"])
