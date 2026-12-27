@@ -4,7 +4,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import DirectorModel
-from schemas.movies.directors import DirectorBase
+from schemas.movies.directors import DirectorPartialUpdate, DirectorBase
 
 
 async def get_director_by_id(
@@ -40,5 +40,17 @@ async def create_director_by_data(
 
     db.add(director)
     await db.flush()
+
+    return director
+
+
+async def update_director(
+    db: AsyncSession, director_data: DirectorPartialUpdate, director: DirectorModel
+) -> DirectorModel:
+    name = director_data.name
+
+    if name is not None:
+        director.name = name
+        await db.flush()
 
     return director
