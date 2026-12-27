@@ -7,9 +7,12 @@ from config.dependencies import SessionDep
 from crud.movies.genres import (
     get_genres_with_pagination_and_movie_count,
     get_amount_of_genres,
+    get_genre_by_name,
+    create_genre_by_data,
 )
 from pagination import PaginationDep
-from schemas.movies.genres import PaginatedGenreDetailed
+from permissions.users import ModeratorUserHTTPDep
+from schemas.movies.genres import PaginatedGenreDetailed, GenreInfo, GenreBase
 
 router = APIRouter()
 
@@ -61,3 +64,31 @@ async def get_genre_paginated_list(
         total_pages=total_pages,
         total_items=total_genres,
     )
+
+
+@router.post(
+    "/",
+    response_model=GenreInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses=dict[int | str, dict[str, Any]](
+        {409: {"description": "Genre with this name already exists"}}
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def create_genre(
+    db: SessionDep,
+    genre_data: GenreBase,
+):
+    genre = await get_genre_by_name(db=db, name=genre_data.name)
+
+    if genre is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Genre with this name already exists",
+        )
+
+    genre = await create_genre_by_data(db=db, genre_data=genre_data)
+
+    await db.commit()
+
+    return genre

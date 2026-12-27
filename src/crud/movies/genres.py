@@ -42,7 +42,7 @@ async def get_amount_of_genres(db: AsyncSession) -> int:
     return await db.scalar(select(func.count(GenreModel.id))) or 0
 
 
-async def create_genre(db: AsyncSession, genre_data: GenreBase) -> GenreModel:
+async def create_genre_by_data(db: AsyncSession, genre_data: GenreBase) -> GenreModel:
     genre = GenreModel(**genre_data.model_dump())
 
     db.add(genre)
