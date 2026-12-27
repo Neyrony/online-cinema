@@ -62,3 +62,8 @@ async def update_genre(
         await db.flush()
 
     return genre
+
+
+async def delete_genre_model(db: AsyncSession, genre: GenreModel) -> None:
+    await db.delete(genre)
+    await db.flush()
