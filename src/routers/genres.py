@@ -9,6 +9,7 @@ from crud.movies.genres import (
     get_amount_of_genres,
     get_genre_by_name,
     create_genre_by_data,
+    get_genre_by_id,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
@@ -90,5 +91,28 @@ async def create_genre(
     genre = await create_genre_by_data(db=db, genre_data=genre_data)
 
     await db.commit()
+
+    return genre
+
+
+@router.get(
+    "/{genre_id}/",
+    response_model=GenreInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Genre not found"}}
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def get_genre(
+    db: SessionDep,
+    genre_id: int,
+):
+    genre = await get_genre_by_id(db=db, genre_id=genre_id)
+
+    if genre is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Genre not found",
+        )
 
     return genre
