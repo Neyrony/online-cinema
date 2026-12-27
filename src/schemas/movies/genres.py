@@ -1,10 +1,12 @@
 from typing import Sequence
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GenreBase(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=255)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
 
 class GenreInfo(GenreBase):
