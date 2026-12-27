@@ -17,7 +17,7 @@ class GenreDetailedInfo(GenreInfo):
     amount_of_movies: int
 
 
-class PaginatedGenresDetailed(BaseModel):
+class PaginatedGenreDetailed(BaseModel):
     genres: Sequence[GenreDetailedInfo]
     prev_page: str | None
     next_page: str | None
