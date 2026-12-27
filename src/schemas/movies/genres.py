@@ -25,3 +25,9 @@ class PaginatedGenreDetailed(BaseModel):
     next_page: str | None
     total_pages: int
     total_items: int
+
+
+class GenrePartialUpdate(BaseModel):
+    name: str | None = Field(min_length=1, max_length=255, default=None)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
