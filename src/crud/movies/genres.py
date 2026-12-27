@@ -25,3 +25,7 @@ async def get_genres_with_pagination_and_movie_count(
             .limit(limit)
         )
     ).all()
+
+
+async def get_amount_of_genres(db: AsyncSession) -> int:
+    return await db.scalar(select(func.count(GenreModel.id))) or 0
