@@ -4,10 +4,15 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status, Request
 
 from config.dependencies import SessionDep
-from crud.movies.actors import get_actors_with_pagination, get_amount_of_actors
+from crud.movies.actors import (
+    get_actors_with_pagination,
+    get_amount_of_actors,
+    get_actor_by_name,
+    create_actor_by_data,
+)
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
-from schemas.movies.actors import PaginatedActorDetailed
+from schemas.movies.actors import PaginatedActorDetailed, ActorInfo, ActorBase
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
 
@@ -61,3 +66,27 @@ async def get_actor_paginated_list(
         total_pages=total_pages,
         total_items=total_actors,
     )
+
+
+@router.post(
+    "/",
+    response_model=ActorInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses=dict[int | str, dict[str, Any]](
+        {409: {"description": "Actor with this name already exists"}}
+    ),
+)
+async def create_actor(db: SessionDep, actor_data: ActorBase):
+    actor = await get_actor_by_name(db=db, name=actor_data.name)
+
+    if actor is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Actor with this name already exists",
+        )
+
+    actor = await create_actor_by_data(db=db, actor_data=actor_data)
+
+    await db.commit()
+
+    return actor
