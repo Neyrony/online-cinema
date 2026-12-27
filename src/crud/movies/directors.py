@@ -54,3 +54,8 @@ async def update_director(
         await db.flush()
 
     return director
+
+
+async def delete_director_model(db: AsyncSession, director: DirectorModel) -> None:
+    await db.delete(director)
+    await db.flush()
