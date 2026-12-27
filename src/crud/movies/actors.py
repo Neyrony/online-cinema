@@ -4,7 +4,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import StarModel
-from schemas.movies.actors import ActorBase
+from schemas.movies.actors import ActorBase, ActorPartialUpdate
 
 
 async def get_actor_by_id(db: AsyncSession, actor_id: int) -> StarModel | None:
@@ -36,5 +36,17 @@ async def create_actor_by_data(db: AsyncSession, actor_data: ActorBase) -> StarM
 
     db.add(actor)
     await db.flush()
+
+    return actor
+
+
+async def update_actor(
+    db: AsyncSession, actor_data: ActorPartialUpdate, actor: StarModel
+) -> StarModel:
+    name = actor_data.name
+
+    if name is not None:
+        actor.name = name
+        await db.flush()
 
     return actor
