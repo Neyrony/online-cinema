@@ -11,9 +11,11 @@ from crud.movies.actors import (
     create_actor_by_data,
     get_actor_by_id,
     update_actor,
+    delete_actor_model,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.actors import (
     PaginatedActorDetailed,
     ActorInfo,
@@ -153,3 +155,26 @@ async def partially_update_actor(
     await db.commit()
 
     return actor
+
+
+@router.delete(
+    "/{actor_id}/",
+    status_code=status.HTTP_200_OK,
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Actor not found"}}
+    ),
+)
+async def delete_actor(db: SessionDep, actor_id: int):
+    actor = await get_actor_by_id(db=db, actor_id=actor_id)
+
+    if actor is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
+        )
+
+    await delete_actor_model(db=db, actor=actor)
+
+    await db.commit()
+
+    return {"message": "Actor has successfully been deleted"}
