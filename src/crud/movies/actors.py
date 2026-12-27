@@ -4,6 +4,13 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import StarModel
+from schemas.movies.actors import ActorBase
+
+
+async def get_actor_by_name(db: AsyncSession, name: str) -> StarModel | None:
+    return await db.scalar(
+        select(StarModel).where(func.lower(StarModel.name) == name.lower())
+    )
 
 
 async def get_actors_with_pagination(
@@ -18,3 +25,12 @@ async def get_actors_with_pagination(
 
 async def get_amount_of_actors(db: AsyncSession) -> int:
     return await db.scalar(select(func.count(StarModel.id))) or 0
+
+
+async def create_actor_by_data(db: AsyncSession, actor_data: ActorBase) -> StarModel:
+    actor = StarModel(**actor_data.model_dump())
+
+    db.add(actor)
+    await db.flush()
+
+    return actor
