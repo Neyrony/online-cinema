@@ -54,9 +54,8 @@ async def create_genre_by_data(db: AsyncSession, genre_data: GenreBase) -> Genre
 async def update_genre(
     db: AsyncSession, genre: GenreModel, genre_data: GenrePartialUpdate
 ) -> GenreModel:
-    data = genre_data.model_dump(exclude_unset=True, exclude_none=True)
+    name = genre_data.name
 
-    name = data.get("name")
     if name is not None:
         genre.name = name
         await db.flush()
