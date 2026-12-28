@@ -7,11 +7,15 @@ from config.dependencies import SessionDep
 from crud.movies.certifications import (
     get_amount_of_certifications,
     get_certifications_with_pagination,
+    get_certification_by_name,
+    create_certification_by_data,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
 from schemas.movies.certifications import (
     PaginatedCertificationDetailed,
+    CertificationInfo,
+    CertificationBase,
 )
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
@@ -66,3 +70,29 @@ async def get_certification_paginated_list(
         total_pages=total_pages,
         total_items=total_certifications,
     )
+
+
+@router.post(
+    "/",
+    response_model=CertificationInfo,
+    status_code=status.HTTP_201_CREATED,
+    responses=dict[int | str, dict[str, Any]](
+        {409: {"description": "Certification with this name already exists"}}
+    ),
+)
+async def create_certification(db: SessionDep, certification_data: CertificationBase):
+    certification = await get_certification_by_name(db=db, name=certification_data.name)
+
+    if certification is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Certification with this name already exists",
+        )
+
+    certification = await create_certification_by_data(
+        db=db, certification_data=certification_data
+    )
+
+    await db.commit()
+
+    return certification
