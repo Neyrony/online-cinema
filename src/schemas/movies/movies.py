@@ -33,9 +33,9 @@ class MovieCreate(MovieBase):
 class MovieDetails(MovieBase):
     id: int
     certification: CertificationInfo
-    genres: list[GenreInfo]
-    actors: list[ActorInfo] = Field(validation_alias="stars")
-    directors: list[DirectorInfo]
+    genres: Sequence[GenreInfo]
+    actors: Sequence[ActorInfo] = Field(validation_alias="stars")
+    directors: Sequence[DirectorInfo]
 
     model_config = ConfigDict(from_attributes=True)
 
