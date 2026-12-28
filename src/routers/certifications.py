@@ -7,6 +7,7 @@ from config.dependencies import SessionDep
 from crud.movies.certifications import (
     get_amount_of_certifications,
     get_certifications_with_pagination,
+    update_certification,
     get_certification_by_name,
     get_certification_by_id,
     create_certification_by_data,
@@ -16,6 +17,7 @@ from permissions.users import ModeratorUserHTTPDep
 from schemas.movies.certifications import (
     PaginatedCertificationDetailed,
     CertificationInfo,
+    CertificationPartialUpdate,
     CertificationBase,
 )
 
@@ -117,5 +119,52 @@ async def get_certification(db: SessionDep, certification_id: int):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
         )
+
+    return certification
+
+
+@router.patch(
+    "/{certification_id}/",
+    response_model=CertificationInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Certification not found"},
+            409: {"description": "Certification with this name already exists"},
+        }
+    ),
+)
+async def partially_update_certification(
+    db: SessionDep,
+    certification_id: int,
+    certification_data: CertificationPartialUpdate,
+):
+    certification = await get_certification_by_id(
+        db=db, certification_id=certification_id
+    )
+
+    if certification is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
+        )
+
+    if certification_data.name is not None:
+        certification_by_name = await get_certification_by_name(
+            db=db, name=certification_data.name
+        )
+
+        if (
+            certification_by_name is not None
+            and certification_by_name.id != certification_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Certification with this name already exists",
+            )
+
+    certification = await update_certification(
+        db=db, certification_data=certification_data, certification=certification
+    )
+
+    await db.commit()
 
     return certification
