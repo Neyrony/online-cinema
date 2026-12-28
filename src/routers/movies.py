@@ -1,0 +1,112 @@
+from typing import Any
+
+from fastapi import APIRouter, status, HTTPException
+from sqlalchemy.exc import IntegrityError
+
+from config.dependencies import SessionDep
+from crud.movies.actors import get_all_actors_by_actor_ids
+from crud.movies.certifications import get_certification_by_id
+from crud.movies.directors import get_all_directors_by_director_ids
+from crud.movies.genres import get_all_genres_by_genre_ids
+from crud.movies.movies import get_movie_by_year_name_time, create_movie_model
+from permissions.users import ModeratorUserHTTPDep
+from schemas.movies.movies import MovieDetails, MovieCreate
+from services.movies import get_items_and_missing_ids
+
+router = APIRouter()
+
+
+@router.post(
+    "/",
+    responses=dict[int | str, dict[str, Any]](
+        {
+            409: {
+                "description": "Movie with this name, year and time already exists "
+                "or conflict with the current state "
+                "of related records appeared"
+            },
+            400: {
+                "description": "Genre, actor, director or certification "
+                "with provided ids wasn't found"
+            },
+        }
+    ),
+    status_code=status.HTTP_201_CREATED,
+    response_model=MovieDetails,
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def create_movie(db: SessionDep, movie_data: MovieCreate):
+    movie_data_dict = movie_data.model_dump()
+    movie = await get_movie_by_year_name_time(
+        db=db, name=movie_data.name, year=movie_data.year, time=movie_data.time
+    )
+
+    if movie is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Movie with this name, year and time already exists",
+        )
+
+    genres, missing_genre_ids_list = await get_items_and_missing_ids(
+        db=db,
+        item_ids=movie_data_dict.pop("genre_ids"),
+        get_all_items_by_ids_list=get_all_genres_by_genre_ids,
+    )
+
+    if missing_genre_ids_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Genre ids not found: {missing_genre_ids_list}",
+        )
+
+    actors, missing_actor_ids_list = await get_items_and_missing_ids(
+        db=db,
+        item_ids=movie_data_dict.pop("actor_ids"),
+        get_all_items_by_ids_list=get_all_actors_by_actor_ids,
+    )
+
+    if missing_actor_ids_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Actor ids not found: {missing_actor_ids_list}",
+        )
+
+    directors, missing_director_ids_list = await get_items_and_missing_ids(
+        db=db,
+        item_ids=movie_data_dict.pop("director_ids"),
+        get_all_items_by_ids_list=get_all_directors_by_director_ids,
+    )
+
+    if missing_director_ids_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Director ids not found: {missing_director_ids_list}",
+        )
+
+    certification = await get_certification_by_id(
+        db=db, certification_id=movie_data_dict.pop("certification_id")
+    )
+    if certification is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Certification with this id is not found",
+        )
+
+    try:
+        movie = await create_movie_model(
+            db=db,
+            movie_data=movie_data_dict,
+            genres=genres,
+            actors=actors,
+            directors=directors,
+            certification=certification,
+        )
+
+        await db.commit()
+    except IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Movie could not be created due to a conflict with the current state of related records.",
+        )
+
+    return movie
