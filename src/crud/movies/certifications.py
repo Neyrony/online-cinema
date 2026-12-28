@@ -4,7 +4,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import CertificationModel
-from schemas.movies.certifications import CertificationBase
+from schemas.movies.certifications import CertificationBase, CertificationPartialUpdate
 
 
 async def get_certification_by_id(
@@ -47,5 +47,19 @@ async def create_certification_by_data(
 
     db.add(certification)
     await db.flush()
+
+    return certification
+
+
+async def update_certification(
+    db: AsyncSession,
+    certification_data: CertificationPartialUpdate,
+    certification: CertificationModel,
+) -> CertificationModel:
+    name = certification_data.name
+
+    if name is not None:
+        certification.name = name
+        await db.flush()
 
     return certification
