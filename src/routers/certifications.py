@@ -8,6 +8,7 @@ from crud.movies.certifications import (
     get_amount_of_certifications,
     get_certifications_with_pagination,
     get_certification_by_name,
+    get_certification_by_id,
     create_certification_by_data,
 )
 from pagination import PaginationDep
@@ -94,5 +95,27 @@ async def create_certification(db: SessionDep, certification_data: Certification
     )
 
     await db.commit()
+
+    return certification
+
+
+@router.get(
+    "/{certification_id}/",
+    response_model=CertificationInfo,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Certification not found"},
+        }
+    ),
+)
+async def get_certification(db: SessionDep, certification_id: int):
+    certification = await get_certification_by_id(
+        db=db, certification_id=certification_id
+    )
+
+    if certification is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
+        )
 
     return certification
