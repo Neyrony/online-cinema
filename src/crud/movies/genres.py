@@ -30,7 +30,7 @@ async def get_genres_with_pagination_and_movie_count(
             .outerjoin(
                 movies_genres_table, GenreModel.id == movies_genres_table.c.genre_id
             )
-            .group_by(GenreModel.id, GenreModel.name)
+            .group_by(GenreModel.id)
             .order_by(GenreModel.id)
             .offset(skip)
             .limit(limit)
