@@ -1,3 +1,5 @@
+from typing import Sequence
+
 from sqlalchemy import select, exists, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,16 +37,16 @@ async def get_movie_by_year_name_time(
 async def create_movie_model(
     db: AsyncSession,
     movie_data: dict,
-    genres: list[GenreModel],
-    actors: list[StarModel],
-    directors: list[DirectorModel],
+    genres: Sequence[GenreModel],
+    actors: Sequence[StarModel],
+    directors: Sequence[DirectorModel],
     certification: CertificationModel,
 ) -> MovieModel:
     movie = MovieModel(
         **movie_data,
-        genres=genres,
-        stars=actors,
-        directors=directors,
+        genres=list(genres),
+        stars=list(actors),
+        directors=list(directors),
         certification=certification
     )
 
