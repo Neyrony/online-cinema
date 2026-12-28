@@ -66,3 +66,11 @@ async def update_genre(
 async def delete_genre_model(db: AsyncSession, genre: GenreModel) -> None:
     await db.delete(genre)
     await db.flush()
+
+
+async def get_all_genres_by_genre_ids(
+    db: AsyncSession, genre_ids: list[int]
+) -> Sequence[GenreModel]:
+    return (
+        await db.scalars(select(GenreModel).where(GenreModel.id.in_(genre_ids)))
+    ).all()

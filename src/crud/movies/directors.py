@@ -59,3 +59,13 @@ async def update_director(
 async def delete_director_model(db: AsyncSession, director: DirectorModel) -> None:
     await db.delete(director)
     await db.flush()
+
+
+async def get_all_directors_by_director_ids(
+    db: AsyncSession, director_ids: list[int]
+) -> Sequence[DirectorModel]:
+    return (
+        await db.scalars(
+            select(DirectorModel).where(DirectorModel.id.in_(director_ids))
+        )
+    ).all()

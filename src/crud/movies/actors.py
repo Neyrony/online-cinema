@@ -55,3 +55,11 @@ async def update_actor(
 async def delete_actor_model(db: AsyncSession, actor: StarModel) -> None:
     await db.delete(actor)
     await db.flush()
+
+
+async def get_all_actors_by_actor_ids(
+    db: AsyncSession, actor_ids: list[int]
+) -> Sequence[StarModel]:
+    return (
+        await db.scalars(select(StarModel).where(StarModel.id.in_(actor_ids)))
+    ).all()
