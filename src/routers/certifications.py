@@ -10,10 +10,13 @@ from crud.movies.certifications import (
     update_certification,
     get_certification_by_name,
     get_certification_by_id,
+    delete_certification_model,
     create_certification_by_data,
 )
+from crud.movies.movies import is_movie_by_certification_exists
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.certifications import (
     PaginatedCertificationDetailed,
     CertificationInfo,
@@ -168,3 +171,43 @@ async def partially_update_certification(
     await db.commit()
 
     return certification
+
+
+@router.delete(
+    "/{certification_id}/",
+    status_code=status.HTTP_200_OK,
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            404: {"description": "Certification not found"},
+            409: {
+                "description": "Cannot delete certification while movies are assigned to it."
+            },
+        }
+    ),
+)
+async def delete_certification(db: SessionDep, certification_id: int):
+    certification = await get_certification_by_id(
+        db=db, certification_id=certification_id
+    )
+
+    if certification is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
+        )
+
+    is_movie_exist = await is_movie_by_certification_exists(
+        db=db, certification_id=certification_id
+    )
+
+    if is_movie_exist:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete certification while movies are assigned to it.",
+        )
+
+    await delete_certification_model(db=db, certification=certification)
+
+    await db.commit()
+
+    return {"message": "Certification has successfully been deleted"}
