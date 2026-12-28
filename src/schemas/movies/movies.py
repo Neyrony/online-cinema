@@ -40,6 +40,10 @@ class MovieDetails(MovieBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MovieDetailsWithAvgRating(MovieDetails):
+    avg_rating: float | None
+
+
 class MovieDetailsWithUUID(MovieDetails):
     uuid: str
 
