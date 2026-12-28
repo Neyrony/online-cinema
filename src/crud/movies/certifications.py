@@ -63,3 +63,10 @@ async def update_certification(
         await db.flush()
 
     return certification
+
+
+async def delete_certification_model(
+    db: AsyncSession, certification: CertificationModel
+) -> None:
+    await db.delete(certification)
+    await db.flush()
