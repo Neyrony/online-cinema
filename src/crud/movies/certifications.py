@@ -7,6 +7,12 @@ from database.models.movies import CertificationModel
 from schemas.movies.certifications import CertificationBase
 
 
+async def get_certification_by_id(
+    db: AsyncSession, certification_id: int
+) -> CertificationModel | None:
+    return await db.get(CertificationModel, certification_id)
+
+
 async def get_certification_by_name(
     db: AsyncSession, name: str
 ) -> CertificationModel | None:
