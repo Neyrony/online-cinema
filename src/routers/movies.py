@@ -8,9 +8,13 @@ from crud.movies.actors import get_all_actors_by_actor_ids
 from crud.movies.certifications import get_certification_by_id
 from crud.movies.directors import get_all_directors_by_director_ids
 from crud.movies.genres import get_all_genres_by_genre_ids
-from crud.movies.movies import get_movie_by_year_name_time, create_movie_model
+from crud.movies.movies import (
+    get_movie_by_year_name_time,
+    create_movie_model,
+    get_movie_by_id_with_avg_rating,
+)
 from permissions.users import ModeratorUserHTTPDep
-from schemas.movies.movies import MovieDetails, MovieCreate
+from schemas.movies.movies import MovieDetails, MovieCreate, MovieDetailsWithAvgRating
 from services.movies import get_items_and_missing_ids
 
 router = APIRouter()
@@ -108,5 +112,27 @@ async def create_movie(db: SessionDep, movie_data: MovieCreate):
             status_code=status.HTTP_409_CONFLICT,
             detail="Movie could not be created due to a conflict with the current state of related records.",
         )
+
+    return movie
+
+
+@router.get(
+    "/{movie_id}/",
+    response_model=MovieDetailsWithAvgRating,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+)
+async def get_movie(db: SessionDep, movie_id: int):
+    row = await get_movie_by_id_with_avg_rating(db=db, movie_id=movie_id)
+
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    movie = row.MovieModel
+    movie.avg_rating = row.avg_rating
 
     return movie
