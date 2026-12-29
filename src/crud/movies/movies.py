@@ -79,3 +79,17 @@ async def create_movie_model(
     await db.flush()
 
     return movie
+
+
+async def update_movie(
+    db: AsyncSession, movie: MovieModel, movie_data: dict
+) -> MovieModel:
+    for key, value in movie_data.items():
+        setattr(movie, key, value)
+
+    await db.flush()
+    await db.refresh(
+        movie, attribute_names=["genres", "directors", "stars", "certification"]
+    )
+
+    return movie
