@@ -14,8 +14,10 @@ from crud.movies.movies import (
     get_movie_by_id_with_avg_rating,
     get_movie_by_id,
     update_movie,
+    delete_movie_model,
 )
 from permissions.users import ModeratorUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.movies import (
     MovieDetails,
     MovieCreate,
@@ -257,3 +259,28 @@ async def partially_update_movie(
         )
 
     return movie
+
+
+@router.delete(
+    "/{movie_id}/",
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def delete_movie(
+    db: SessionDep,
+    movie_id: int,
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
+        )
+
+    await delete_movie_model(db=db, movie=movie)
+    await db.commit()
+
+    return {"message": "Movie has successfully been deleted"}
