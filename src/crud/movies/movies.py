@@ -1,7 +1,8 @@
 from typing import Sequence
 
-from sqlalchemy import select, exists, func
+from sqlalchemy import select, exists, func, Row
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload, joinedload
 
 from database.models.movies import (
     MovieModel,
@@ -9,6 +10,7 @@ from database.models.movies import (
     GenreModel,
     StarModel,
     CertificationModel,
+    MovieRateModel,
 )
 
 
@@ -32,6 +34,29 @@ async def get_movie_by_year_name_time(
             MovieModel.time == time,
         )
     )
+
+
+async def get_movie_by_id(db: AsyncSession, movie_id: int) -> MovieModel | None:
+    return await db.get(MovieModel, movie_id)
+
+
+async def get_movie_by_id_with_avg_rating(
+    db: AsyncSession, movie_id: int
+) -> Row | None:
+    return (
+        await db.execute(
+            select(MovieModel, func.avg(MovieRateModel.score).label("avg_rating"))
+            .outerjoin(MovieRateModel, MovieRateModel.movie_id == MovieModel.id)
+            .where(MovieModel.id == movie_id)
+            .group_by(MovieModel.id)
+            .options(
+                selectinload(MovieModel.genres),
+                selectinload(MovieModel.directors),
+                selectinload(MovieModel.stars),
+                joinedload(MovieModel.certification),
+            )
+        )
+    ).one_or_none()
 
 
 async def create_movie_model(
