@@ -93,3 +93,8 @@ async def update_movie(
     )
 
     return movie
+
+
+async def delete_movie_model(db: AsyncSession, movie: MovieModel) -> None:
+    await db.delete(movie)
+    await db.flush()
