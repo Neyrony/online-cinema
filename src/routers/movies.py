@@ -12,9 +12,16 @@ from crud.movies.movies import (
     get_movie_by_year_name_time,
     create_movie_model,
     get_movie_by_id_with_avg_rating,
+    get_movie_by_id,
+    update_movie,
 )
 from permissions.users import ModeratorUserHTTPDep
-from schemas.movies.movies import MovieDetails, MovieCreate, MovieDetailsWithAvgRating
+from schemas.movies.movies import (
+    MovieDetails,
+    MovieCreate,
+    MovieDetailsWithAvgRating,
+    MoviePartialUpdate,
+)
 from services.movies import get_items_and_missing_ids
 
 router = APIRouter()
@@ -110,7 +117,9 @@ async def create_movie(db: SessionDep, movie_data: MovieCreate):
     except IntegrityError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Movie could not be created due to a conflict with the current state of related records.",
+            detail="Movie could not be created due to "
+            "a conflict with the current state "
+            "of related records.",
         )
 
     return movie
@@ -134,5 +143,117 @@ async def get_movie(db: SessionDep, movie_id: int):
 
     movie = row.MovieModel
     movie.avg_rating = row.avg_rating
+
+    return movie
+
+
+@router.patch(
+    "/{movie_id}/",
+    response_model=MovieDetails,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            400: {
+                "description": "Genre, actor, director or certification "
+                "with provided ids wasn't found"
+            },
+            404: {"description": "Movie not found"},
+            409: {
+                "description": "Movie could not be updated due to "
+                "a conflict with the current state "
+                "of related records."
+            },
+        }
+    ),
+    dependencies=[ModeratorUserHTTPDep],
+)
+async def partially_update_movie(
+    db: SessionDep, movie_id: int, movie_data: MoviePartialUpdate
+):
+    movie_data_dict = movie_data.model_dump(exclude_unset=True, exclude_none=True)
+    related_data_dict = {}
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    genres_ids = movie_data_dict.pop("genre_ids", None)
+    if genres_ids is not None:
+        genres, missing_genre_ids_list = await get_items_and_missing_ids(
+            db=db,
+            item_ids=genres_ids,
+            get_all_items_by_ids_list=get_all_genres_by_genre_ids,
+        )
+
+        if missing_genre_ids_list:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Genre ids not found: {missing_genre_ids_list}",
+            )
+
+        related_data_dict["genres"] = genres
+
+    actor_ids = movie_data_dict.pop("actor_ids", None)
+
+    if actor_ids is not None:
+        actors, missing_actor_ids_list = await get_items_and_missing_ids(
+            db=db,
+            item_ids=actor_ids,
+            get_all_items_by_ids_list=get_all_actors_by_actor_ids,
+        )
+
+        if missing_actor_ids_list:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Actor ids not found: {missing_actor_ids_list}",
+            )
+
+        related_data_dict["stars"] = actors
+
+    director_ids = movie_data_dict.pop("director_ids", None)
+
+    if director_ids is not None:
+        directors, missing_director_ids_list = await get_items_and_missing_ids(
+            db=db,
+            item_ids=director_ids,
+            get_all_items_by_ids_list=get_all_directors_by_director_ids,
+        )
+
+        if missing_director_ids_list:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Director ids not found: {missing_director_ids_list}",
+            )
+
+        related_data_dict["directors"] = directors
+
+    certification_id = movie_data_dict.pop("certification_id", None)
+
+    if certification_id is not None:
+        certification = await get_certification_by_id(
+            db=db, certification_id=certification_id
+        )
+        if certification is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Certification with this id is not found",
+            )
+
+        related_data_dict["certification"] = certification
+
+    try:
+        movie = await update_movie(
+            db=db, movie=movie, movie_data=movie_data_dict | related_data_dict
+        )
+        await db.commit()
+    except IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Movie could not be updated due to "
+            "a conflict with the current state "
+            "of related records.",
+        )
 
     return movie
