@@ -135,4 +135,4 @@ class MovieFavoriteResponse(BaseModel):
 
 
 class MovieLikeResponse(BaseModel):
-    is_like: bool
+    is_liked: bool
