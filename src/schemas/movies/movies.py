@@ -132,3 +132,7 @@ MovieQueryParamsDep = Annotated[MovieQueryParams, Query()]
 
 class MovieFavoriteResponse(BaseModel):
     is_favorite: bool
+
+
+class MovieLikeResponse(BaseModel):
+    is_like: bool
