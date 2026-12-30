@@ -4,14 +4,19 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 
 from config.dependencies import SessionDep
+from crud.accounts.users import get_user_group_by_id
 from crud.movies.comments import (
     get_comments_with_pagination,
     get_amount_of_comments,
     create_comment_model,
+    get_comment_by_id,
+    delete_comment_model,
 )
 from crud.movies.movies import get_movie_by_id
+from database.enums.accounts import UserGroupEnum
 from pagination import PaginationDep
 from permissions.users import CommonUserHTTPDep
+from schemas.base import MessageResponse
 from schemas.movies.comments import (
     PaginatedCommentDetailed,
     CommentDetails,
@@ -114,3 +119,56 @@ async def create_comment(
     await db.commit()
 
     return comment
+
+
+@router.delete(
+    "/movies/{movie_id}/comments/{comment_id}/",
+    response_model=MessageResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {
+            403: {
+                "description": "Cannot delete a comment that belongs to another user."
+            },
+            404: {"description": "Movie or comment not found"},
+            500: {"description": "User group configuration is invalid."},
+        }
+    ),
+)
+async def delete_comment(
+    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    comment = await get_comment_by_id(db=db, comment_id=comment_id)
+
+    if comment is None or comment.movie_id != movie.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment not found",
+        )
+
+    if comment.user_id != user.id:
+        user_group = await get_user_group_by_id(db=db, group_id=user.group_id)
+
+        if user_group is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="User group configuration is invalid.",
+            )
+
+        if user_group.name not in (UserGroupEnum.MODERATOR, UserGroupEnum.ADMIN):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot delete a comment that belongs to another user.",
+            )
+
+    await delete_comment_model(db=db, comment=comment)
+    await db.commit()
+
+    return {"message": "Comment has successfully been deleted"}
