@@ -1,7 +1,8 @@
 from decimal import Decimal
-from typing import Sequence, Any
+from typing import Sequence, Any, Literal, Annotated, Self
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from fastapi import Query
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from pydantic_core.core_schema import ValidationInfo
 
 from schemas.movies.actors import ActorInfo
@@ -93,3 +94,37 @@ class MoviePartialUpdate(BaseModel):
         if value is None:
             raise ValueError(f"{info.field_name} cannot be null")
         return value
+
+
+class MovieQueryParams(BaseModel):
+    year_from: int | None = None
+    year_to: int | None = None
+    imdb_from: float | None = Field(ge=0, le=10, default=None)
+    imdb_to: float | None = Field(ge=0, le=10, default=None)
+    genre_ids: list[int] | None = Field(min_length=1, default=None)
+    sort: Literal["price", "year", "votes"] = "year"
+    sort_order: Literal["asc", "desc"] = "desc"
+    q: str | None = Field(min_length=1, default=None)
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def validate_range(self) -> Self:
+        if (
+            self.year_from is not None
+            and self.year_to is not None
+            and self.year_to < self.year_from
+        ):
+            raise ValueError("year_to cannot be less than year_from")
+
+        if (
+            self.imdb_from is not None
+            and self.imdb_to is not None
+            and self.imdb_to < self.imdb_from
+        ):
+            raise ValueError("imdb_to cannot be less than imdb_from")
+
+        return self
+
+
+MovieQueryParamsDep = Annotated[MovieQueryParams, Query()]
