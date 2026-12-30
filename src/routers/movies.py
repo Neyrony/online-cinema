@@ -220,7 +220,7 @@ async def partially_update_movie(
 ):
     movie_data_dict = movie_data.model_dump(exclude_unset=True)
     related_data_dict = {}
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+    movie = await get_movie_by_id(db=db, movie_id=movie_id, with_relation=True)
 
     if movie is None:
         raise HTTPException(
