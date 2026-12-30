@@ -1,4 +1,4 @@
-from typing import Sequence
+from typing import Sequence, Any, Literal
 
 from sqlalchemy import select, exists, func, Row, or_, Select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +20,18 @@ SORT_MAPPING = {
     "year": MovieModel.year,
     "votes": MovieModel.votes,
 }
+
+MovieSelectinRelation = Literal[
+    "genres",
+    "stars",
+    "directors",
+    "comments",
+    "reactions",
+    "movie_rates",
+    "users_favorite",
+]
+
+MovieJoinedRelation = Literal["certification"]
 
 
 async def is_movie_by_certification_exists(
@@ -130,17 +142,20 @@ async def get_movie_by_year_name_time(
 
 
 async def get_movie_by_id(
-    db: AsyncSession, movie_id: int, with_relation: bool = False
+    db: AsyncSession,
+    movie_id: int,
+    selectin_list: list[MovieSelectinRelation] | None = None,
+    joined_list: list[MovieJoinedRelation] | None = None,
 ) -> MovieModel | None:
-    options = [
-        selectinload(MovieModel.genres),
-        selectinload(MovieModel.stars),
-        selectinload(MovieModel.directors),
-        joinedload(MovieModel.certification),
-    ]
+    options = []
 
-    if not with_relation:
-        options = []
+    if selectin_list is not None:
+        for column in selectin_list:
+            options.append(selectinload(getattr(MovieModel, column)))
+
+    if joined_list is not None:
+        for column in joined_list:
+            options.append(joinedload(getattr(MovieModel, column)))
 
     return await db.get(MovieModel, movie_id, options=options)
 
