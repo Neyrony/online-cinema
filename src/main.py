@@ -5,6 +5,7 @@ from routers.accounts.accounts import router as account_router
 from routers.accounts.activities import router as activity_router
 from routers.movies.actors import router as actor_router
 from routers.movies.certifications import router as certification_router
+from routers.movies.comments import router as comment_router
 from routers.movies.directors import router as director_router
 from routers.movies.genres import router as genre_router
 from routers.movies.movies import router as movie_router
@@ -34,3 +35,4 @@ app.include_router(
     tags=["certification"],
 )
 app.include_router(movie_router, prefix=f"{api_version_prefix}/movies", tags=["movies"])
+app.include_router(comment_router, prefix=f"{api_version_prefix}", tags=["comments"])

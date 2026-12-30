@@ -420,8 +420,3 @@ async def add_or_remove_movie_dislike(
     await db.commit()
 
     return {"is_disliked": is_disliked}
-
-
-@router.get("/{movie_id}/comments/")
-async def get_movie_comments(db: SessionDep, movie_id: int):
-    pass
