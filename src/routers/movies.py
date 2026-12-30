@@ -17,7 +17,7 @@ from crud.movies.movies import (
     delete_movie_model,
 )
 from pagination import PaginationDep
-from permissions.users import ModeratorUserHTTPDep
+from permissions.users import ModeratorUserHTTPDep, CommonUserHTTPDep
 from schemas.base import MessageResponse
 from schemas.movies.movies import (
     MovieDetails,
@@ -50,6 +50,29 @@ async def get_movies_paginated_list(
         pagination=pagination,
         query_filter=query_filter,
         request=request,
+    )
+
+
+@router.get(
+    "/favorite/",
+    response_model=PaginatedMovieDetailed,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movies not found"}}
+    ),
+)
+async def get_favorite_movies_paginated_list(
+    db: SessionDep,
+    pagination: PaginationDep,
+    query_filter: MovieQueryParamsDep,
+    request: Request,
+    user: CommonUserHTTPDep,
+):
+    return await paginated_movie_response(
+        db=db,
+        pagination=pagination,
+        query_filter=query_filter,
+        request=request,
+        user_id=user.id,
     )
 
 
