@@ -22,6 +22,7 @@ from database.models.movies import (
     CertificationModel,
     MovieRateModel,
     users_favorite_movies_table,
+    MovieReactionModel,
 )
 from schemas.movies.movies import MovieQueryParams
 
@@ -248,4 +249,31 @@ async def delete_or_add_movie_favorite(
     await db.execute(
         insert(users_favorite_movies_table).values(movie_id=movie_id, user_id=user_id)
     )
+    return True
+
+
+async def create_or_delete_like(db: AsyncSession, movie_id: int, user_id: int) -> bool:
+    movie_reaction = await db.scalar(
+        select(MovieReactionModel).where(
+            MovieReactionModel.movie_id == movie_id,
+            MovieReactionModel.user_id == user_id,
+        )
+    )
+
+    if movie_reaction is not None:
+        if movie_reaction.is_liked:
+            await db.delete(movie_reaction)
+            return False
+        else:
+            movie_reaction.is_liked = True
+            return True
+
+    await db.execute(
+        insert(MovieReactionModel).values(
+            movie_id=movie_id, user_id=user_id, is_liked=True
+        )
+    )
+
+    await db.flush()
+
     return True
