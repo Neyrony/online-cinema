@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Sequence
 
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -14,6 +15,14 @@ class CommentDetails(CommentBase):
     user_id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PaginatedCommentDetailed(BaseModel):
+    comments: Sequence[CommentDetails]
+    prev_page: str | None
+    next_page: str | None
+    total_pages: int
+    total_items: int
 
 
 class CommentCreate(CommentBase):
