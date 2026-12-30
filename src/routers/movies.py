@@ -15,6 +15,7 @@ from crud.movies.movies import (
     get_movie_by_id,
     update_movie,
     delete_movie_model,
+    delete_or_add_movie_favorite,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep, CommonUserHTTPDep
@@ -26,6 +27,7 @@ from schemas.movies.movies import (
     MoviePartialUpdate,
     MovieQueryParamsDep,
     PaginatedMovieDetailed,
+    MovieFavoriteResponse,
 )
 from services.movies import get_items_and_missing_ids, paginated_movie_response
 
@@ -74,6 +76,33 @@ async def get_favorite_movies_paginated_list(
         request=request,
         user_id=user.id,
     )
+
+
+@router.post(
+    "/{movie_id}/favorite/",
+    response_model=MovieFavoriteResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+)
+async def add_or_remove_movie_favorite(
+    db: SessionDep, movie_id: int, user: CommonUserHTTPDep
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    is_favorite = await delete_or_add_movie_favorite(
+        db=db, movie_id=movie.id, user_id=user.id
+    )
+
+    await db.commit()
+
+    return {"is_favorite": is_favorite}
 
 
 @router.post(
