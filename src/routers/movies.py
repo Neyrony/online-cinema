@@ -1,6 +1,7 @@
+import math
 from typing import Any
 
-from fastapi import APIRouter, status, HTTPException
+from fastapi import APIRouter, status, HTTPException, Request
 from sqlalchemy.exc import IntegrityError
 
 from config.dependencies import SessionDep
@@ -15,7 +16,10 @@ from crud.movies.movies import (
     get_movie_by_id,
     update_movie,
     delete_movie_model,
+    get_movies_with_pagination,
+    get_amount_of_movies,
 )
+from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep
 from schemas.base import MessageResponse
 from schemas.movies.movies import (
@@ -23,10 +27,65 @@ from schemas.movies.movies import (
     MovieCreate,
     MovieDetailsWithAvgRating,
     MoviePartialUpdate,
+    MovieQueryParamsDep,
+    PaginatedMovieDetailed,
 )
 from services.movies import get_items_and_missing_ids
 
 router = APIRouter()
+
+
+@router.get(
+    "/",
+    response_model=PaginatedMovieDetailed,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movies not found"}}
+    ),
+)
+async def get_movies_paginated_list(
+    db: SessionDep,
+    pagination: PaginationDep,
+    query_filter: MovieQueryParamsDep,
+    request: Request,
+):
+    movies = await get_movies_with_pagination(
+        db=db,
+        skip=(pagination.page - 1) * pagination.per_page,
+        limit=pagination.per_page,
+        query_filter=query_filter,
+    )
+    total_movies = await get_amount_of_movies(db=db, query_filter=query_filter)
+    total_pages = math.ceil(total_movies / pagination.per_page)
+
+    if len(movies) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Movies not found"
+        )
+
+    prev_page = None
+    next_page = None
+
+    if pagination.page - 1 > 0:
+        prev_page = str(
+            request.url.include_query_params(
+                page=pagination.page - 1, per_page=pagination.per_page
+            )
+        )
+
+    if pagination.page + 1 <= total_pages:
+        next_page = str(
+            request.url.include_query_params(
+                page=pagination.page + 1, per_page=pagination.per_page
+            )
+        )
+
+    return PaginatedMovieDetailed(
+        movies=movies,  # type: ignore[arg-type]
+        prev_page=prev_page,
+        next_page=next_page,
+        total_pages=total_pages,
+        total_items=total_movies,
+    )
 
 
 @router.post(
