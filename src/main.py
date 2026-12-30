@@ -1,13 +1,13 @@
 from fastapi import FastAPI
 
 from lifespan import lifespan
-from routers.accounts import router as account_router
-from routers.activities import router as activity_router
-from routers.actors import router as actor_router
-from routers.certifications import router as certification_router
-from routers.directors import router as director_router
-from routers.genres import router as genre_router
-from routers.movies import router as movie_router
+from routers.accounts.accounts import router as account_router
+from routers.accounts.activities import router as activity_router
+from routers.movies.actors import router as actor_router
+from routers.movies.certifications import router as certification_router
+from routers.movies.directors import router as director_router
+from routers.movies.genres import router as genre_router
+from routers.movies.movies import router as movie_router
 
 app = FastAPI(
     title="Online cinema",
