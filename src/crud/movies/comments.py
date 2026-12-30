@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.models.movies import CommentModel
+from schemas.movies.comments import CommentCreate
 
 
 async def get_comments_with_pagination(
@@ -27,3 +28,24 @@ async def get_amount_of_comments(db: AsyncSession, movie_id: int) -> int:
         )
         or 0
     )
+
+
+async def create_comment_model(
+    db: AsyncSession,
+    comment_data: CommentCreate,
+    movie_id: int,
+    user_id: int,
+    parent_id: int | None = None,
+) -> CommentModel:
+    comment = CommentModel(
+        **comment_data.model_dump(exclude_unset=True),
+        user_id=user_id,
+        movie_id=movie_id,
+        parent_id=parent_id
+    )
+
+    db.add(comment)
+    await db.flush()
+    await db.refresh(comment, attribute_names=["created_at"])
+
+    return comment
