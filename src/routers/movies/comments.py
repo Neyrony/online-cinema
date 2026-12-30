@@ -4,10 +4,19 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 
 from config.dependencies import SessionDep
-from crud.movies.comments import get_comments_with_pagination, get_amount_of_comments
+from crud.movies.comments import (
+    get_comments_with_pagination,
+    get_amount_of_comments,
+    create_comment_model,
+)
 from crud.movies.movies import get_movie_by_id
 from pagination import PaginationDep
-from schemas.movies.comments import PaginatedCommentDetailed
+from permissions.users import CommonUserHTTPDep
+from schemas.movies.comments import (
+    PaginatedCommentDetailed,
+    CommentDetails,
+    CommentCreate,
+)
 
 router = APIRouter()
 
@@ -17,7 +26,7 @@ router = APIRouter()
     response_model=PaginatedCommentDetailed,
     responses=dict[int | str, dict[str, Any]](
         {
-            404: {"description": "Movie or comment not found"},
+            404: {"description": "Movie or comments not found"},
         }
     ),
 )
@@ -74,3 +83,34 @@ async def get_movie_comments_paginated_list(
         total_pages=total_pages,
         total_items=total_comments,
     )
+
+
+@router.post(
+    "/movies/{movie_id}/comments/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CommentDetails,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+)
+async def create_comment(
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    comment_data: CommentCreate,
+    movie_id: int,
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    comment = await create_comment_model(
+        db=db, comment_data=comment_data, movie_id=movie.id, user_id=user.id
+    )
+
+    await db.commit()
+
+    return comment
