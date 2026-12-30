@@ -5,7 +5,6 @@ from fastapi import Query
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from pydantic_core.core_schema import ValidationInfo
 
-from schemas.base import MessageResponse
 from schemas.movies.actors import ActorInfo
 from schemas.movies.certifications import CertificationInfo
 from schemas.movies.directors import DirectorInfo
@@ -131,5 +130,5 @@ class MovieQueryParams(BaseModel):
 MovieQueryParamsDep = Annotated[MovieQueryParams, Query()]
 
 
-class MovieFavoriteMessageResponse(MessageResponse):
+class MovieFavoriteResponse(BaseModel):
     is_favorite: bool
