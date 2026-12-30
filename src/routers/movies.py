@@ -30,6 +30,7 @@ from schemas.movies.movies import (
     PaginatedMovieDetailed,
     MovieFavoriteResponse,
     MovieLikeResponse,
+    MovieDislikeResponse,
 )
 from services.movies import get_items_and_missing_ids, paginated_movie_response
 
@@ -393,3 +394,29 @@ async def add_or_remove_movie_like(
     await db.commit()
 
     return {"is_liked": is_liked}
+
+
+@router.post(
+    "/{movie_id}/dislike/",
+    response_model=MovieDislikeResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+)
+async def add_or_remove_movie_dislike(
+    db: SessionDep, movie_id: int, user: CommonUserHTTPDep
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
+        )
+
+    is_disliked = await create_or_delete_like_or_dislike(
+        db=db, movie_id=movie.id, user_id=user.id, is_liked=False
+    )
+
+    await db.commit()
+
+    return {"is_disliked": is_disliked}
