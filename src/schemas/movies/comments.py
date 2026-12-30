@@ -25,5 +25,7 @@ class PaginatedCommentDetailed(BaseModel):
     total_items: int
 
 
-class CommentCreate(CommentBase):
+class CommentCreate(BaseModel):
+    content: str = Field(min_length=1)
+
     model_config = ConfigDict(str_strip_whitespace=True)
