@@ -129,8 +129,20 @@ async def get_movie_by_year_name_time(
     )
 
 
-async def get_movie_by_id(db: AsyncSession, movie_id: int) -> MovieModel | None:
-    return await db.get(MovieModel, movie_id)
+async def get_movie_by_id(
+    db: AsyncSession, movie_id: int, with_relation: bool = False
+) -> MovieModel | None:
+    options = [
+        selectinload(MovieModel.genres),
+        selectinload(MovieModel.stars),
+        selectinload(MovieModel.directors),
+        joinedload(MovieModel.certification),
+    ]
+
+    if not with_relation:
+        options = []
+
+    return await db.get(MovieModel, movie_id, options=options)
 
 
 async def get_movie_by_id_with_avg_rating(
