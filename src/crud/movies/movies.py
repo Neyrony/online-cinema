@@ -1,9 +1,10 @@
 from typing import Sequence
 
-from sqlalchemy import select, exists, func, Row
+from sqlalchemy import select, exists, func, Row, or_, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, joinedload
 
+from database.models.accounts import UserModel
 from database.models.movies import (
     MovieModel,
     DirectorModel,
@@ -12,6 +13,13 @@ from database.models.movies import (
     CertificationModel,
     MovieRateModel,
 )
+from schemas.movies.movies import MovieQueryParams
+
+SORT_MAPPING = {
+    "price": MovieModel.price,
+    "year": MovieModel.year,
+    "votes": MovieModel.votes,
+}
 
 
 async def is_movie_by_certification_exists(
@@ -22,6 +30,91 @@ async def is_movie_by_certification_exists(
             select(exists().where(MovieModel.certification_id == certification_id))
         )
     )
+
+
+def movie_query_filtered_stm(
+    to_select: Select,
+    query_filter: MovieQueryParams,
+    user_id: int | None = None,
+) -> Select[Any]:
+    stm = to_select
+
+    if user_id is not None:
+        stm = stm.where(MovieModel.users_favorite.any(UserModel.id == user_id))
+
+    if query_filter.year_from is not None:
+        stm = stm.where(MovieModel.year >= query_filter.year_from)
+
+    if query_filter.year_to is not None:
+        stm = stm.where(MovieModel.year <= query_filter.year_to)
+
+    if query_filter.imdb_from is not None:
+        stm = stm.where(MovieModel.imdb >= query_filter.imdb_from)
+
+    if query_filter.imdb_to is not None:
+        stm = stm.where(MovieModel.imdb <= query_filter.imdb_to)
+
+    if query_filter.genre_ids is not None:
+        stm = stm.where(
+            MovieModel.genres.any(GenreModel.id.in_(query_filter.genre_ids))
+        )
+
+    if query_filter.q is not None:
+        q = f"%{query_filter.q}%"
+        stm = stm.where(
+            or_(
+                MovieModel.name.ilike(q),
+                MovieModel.description.ilike(q),
+                MovieModel.stars.any(StarModel.name.ilike(q)),
+                MovieModel.directors.any(DirectorModel.name.ilike(q)),
+            ),
+        )
+
+    return stm
+
+
+async def get_movies_with_pagination(
+    db: AsyncSession,
+    query_filter: MovieQueryParams,
+    skip: int,
+    limit: int,
+    user_id: int | None = None,
+) -> Sequence[MovieModel]:
+    stm = movie_query_filtered_stm(select(MovieModel), query_filter, user_id)
+
+    sort = (
+        SORT_MAPPING[query_filter.sort].asc()
+        if query_filter.sort_order == "asc"
+        else SORT_MAPPING[query_filter.sort].desc()
+    )
+
+    stm = (
+        stm.options(
+            selectinload(MovieModel.genres),
+            selectinload(MovieModel.stars),
+            selectinload(MovieModel.directors),
+            joinedload(
+                MovieModel.certification,
+            ),
+        )
+        .order_by(sort, MovieModel.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+
+    return (await db.scalars(stm)).all()
+
+
+async def get_amount_of_movies(
+    db: AsyncSession,
+    query_filter: MovieQueryParams,
+    user_id: int | None = None,
+) -> int:
+    stm = movie_query_filtered_stm(
+        select(func.count(MovieModel.id)), query_filter, user_id
+    )
+
+    return (await db.scalar(stm)) or 0
 
 
 async def get_movie_by_year_name_time(
@@ -72,7 +165,7 @@ async def create_movie_model(
         genres=list(genres),
         stars=list(actors),
         directors=list(directors),
-        certification=certification
+        certification=certification,
     )
 
     db.add(movie)
