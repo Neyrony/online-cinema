@@ -30,6 +30,10 @@ async def get_amount_of_comments(db: AsyncSession, movie_id: int) -> int:
     )
 
 
+async def get_comment_by_id(db: AsyncSession, comment_id: int) -> CommentModel | None:
+    return await db.get(CommentModel, comment_id)
+
+
 async def create_comment_model(
     db: AsyncSession,
     comment_data: CommentCreate,
@@ -49,3 +53,8 @@ async def create_comment_model(
     await db.refresh(comment, attribute_names=["created_at"])
 
     return comment
+
+
+async def delete_comment_model(db: AsyncSession, comment: CommentModel) -> None:
+    await db.delete(comment)
+    await db.flush()
