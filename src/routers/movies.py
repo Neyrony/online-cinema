@@ -16,7 +16,7 @@ from crud.movies.movies import (
     update_movie,
     delete_movie_model,
     delete_or_add_movie_favorite,
-    create_or_delete_like,
+    create_or_delete_like_or_dislike,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep, CommonUserHTTPDep
@@ -386,7 +386,9 @@ async def add_or_remove_movie_like(
             status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
         )
 
-    is_liked = await create_or_delete_like(db=db, movie_id=movie.id, user_id=user.id)
+    is_liked = await create_or_delete_like_or_dislike(
+        db=db, movie_id=movie.id, user_id=user.id, is_liked=True
+    )
 
     await db.commit()
 

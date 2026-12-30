@@ -252,7 +252,9 @@ async def delete_or_add_movie_favorite(
     return True
 
 
-async def create_or_delete_like(db: AsyncSession, movie_id: int, user_id: int) -> bool:
+async def create_or_delete_like_or_dislike(
+    db: AsyncSession, movie_id: int, user_id: int, is_liked: bool
+) -> bool:
     movie_reaction = await db.scalar(
         select(MovieReactionModel).where(
             MovieReactionModel.movie_id == movie_id,
@@ -261,16 +263,15 @@ async def create_or_delete_like(db: AsyncSession, movie_id: int, user_id: int) -
     )
 
     if movie_reaction is not None:
-        if movie_reaction.is_liked:
+        if movie_reaction.is_liked == is_liked:
             await db.delete(movie_reaction)
             return False
-        else:
-            movie_reaction.is_liked = True
-            return True
+        movie_reaction.is_liked = is_liked
+        return True
 
     await db.execute(
         insert(MovieReactionModel).values(
-            movie_id=movie_id, user_id=user_id, is_liked=True
+            movie_id=movie_id, user_id=user_id, is_liked=is_liked
         )
     )
 
