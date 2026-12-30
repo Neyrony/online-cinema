@@ -1,6 +1,15 @@
 from typing import Sequence, Any, Literal
 
-from sqlalchemy import select, exists, func, Row, or_, Select
+from sqlalchemy import (
+    select,
+    exists,
+    func,
+    Row,
+    or_,
+    Select,
+    insert,
+    delete,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, joinedload
 
@@ -12,6 +21,7 @@ from database.models.movies import (
     StarModel,
     CertificationModel,
     MovieRateModel,
+    users_favorite_movies_table,
 )
 from schemas.movies.movies import MovieQueryParams
 
@@ -218,3 +228,24 @@ async def update_movie(
 async def delete_movie_model(db: AsyncSession, movie: MovieModel) -> None:
     await db.delete(movie)
     await db.flush()
+
+
+async def delete_or_add_movie_favorite(
+    db: AsyncSession, movie_id: int, user_id: int
+) -> bool:
+    result = await db.scalar(
+        delete(users_favorite_movies_table)
+        .where(
+            users_favorite_movies_table.c.movie_id == movie_id,
+            users_favorite_movies_table.c.user_id == user_id,
+        )
+        .returning(users_favorite_movies_table.c.movie_id)
+    )
+
+    if result is not None:
+        return False
+
+    await db.execute(
+        insert(users_favorite_movies_table).values(movie_id=movie_id, user_id=user_id)
+    )
+    return True
