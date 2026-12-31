@@ -35,7 +35,7 @@ from schemas.movies.movies import (
     MovieRateResponse,
     MovieRateBase,
 )
-from services.movies import get_items_and_missing_ids, paginated_movie_response
+from services.movies.movies import get_items_and_missing_ids, paginated_movie_response
 
 router = APIRouter()
 
