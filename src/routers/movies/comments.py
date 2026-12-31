@@ -245,3 +245,47 @@ async def dislike_comment(
     await db.commit()
 
     return {"is_disliked": is_disliked}
+
+
+@router.post(
+    "/movies/{movie_id}/comments/{comment_id}/reply/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CommentDetails,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie or comment not found"}}
+    ),
+)
+async def reply_comment(
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    comment_data: CommentCreate,
+    movie_id: int,
+    comment_id: int,
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    comment = await get_comment_by_id(db=db, comment_id=comment_id)
+
+    if comment is None or comment.movie_id != movie.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment not found",
+        )
+
+    new_comment = await create_comment_model(
+        db=db,
+        comment_data=comment_data,
+        movie_id=movie.id,
+        user_id=user.id,
+        parent_id=comment_id,
+    )
+
+    await db.commit()
+
+    return new_comment
