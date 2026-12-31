@@ -9,7 +9,6 @@ from crud.movies.certifications import (
     get_certifications_with_pagination,
     update_certification,
     get_certification_by_name,
-    get_certification_by_id,
     delete_certification_model,
     create_certification_by_data,
 )
@@ -23,6 +22,7 @@ from schemas.movies.certifications import (
     CertificationPartialUpdate,
     CertificationBase,
 )
+from services.movies.certifications import CertificationGetOr404Dep
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
 
@@ -113,16 +113,7 @@ async def create_certification(db: SessionDep, certification_data: Certification
         }
     ),
 )
-async def get_certification(db: SessionDep, certification_id: int):
-    certification = await get_certification_by_id(
-        db=db, certification_id=certification_id
-    )
-
-    if certification is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
-        )
-
+async def get_certification(certification: CertificationGetOr404Dep):  # NOSONAR
     return certification
 
 
@@ -136,20 +127,11 @@ async def get_certification(db: SessionDep, certification_id: int):
         }
     ),
 )
-async def partially_update_certification(
+async def partially_update_certification(  # NOSONAR
     db: SessionDep,
-    certification_id: int,
+    certification: CertificationGetOr404Dep,
     certification_data: CertificationPartialUpdate,
 ):
-    certification = await get_certification_by_id(
-        db=db, certification_id=certification_id
-    )
-
-    if certification is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
-        )
-
     if certification_data.name is not None:
         certification_by_name = await get_certification_by_name(
             db=db, name=certification_data.name
@@ -157,7 +139,7 @@ async def partially_update_certification(
 
         if (
             certification_by_name is not None
-            and certification_by_name.id != certification_id
+            and certification_by_name.id != certification.id
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -186,18 +168,11 @@ async def partially_update_certification(
         }
     ),
 )
-async def delete_certification(db: SessionDep, certification_id: int):
-    certification = await get_certification_by_id(
-        db=db, certification_id=certification_id
-    )
-
-    if certification is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Certification not found"
-        )
-
+async def delete_certification(
+    db: SessionDep, certification: CertificationGetOr404Dep  # NOSONAR
+):
     is_movie_exist = await is_movie_by_certification_exists(
-        db=db, certification_id=certification_id
+        db=db, certification_id=certification.id
     )
 
     if is_movie_exist:
