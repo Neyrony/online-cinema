@@ -22,6 +22,7 @@ from schemas.movies.comments import (
     PaginatedCommentDetailed,
     CommentDetails,
     CommentCreate,
+    CommentDislikeResponse,
     CommentLikeResponse,
 )
 
@@ -209,3 +210,38 @@ async def like_comment(
     await db.commit()
 
     return {"is_liked": is_liked}
+
+
+@router.post(
+    "/movies/{movie_id}/comments/{comment_id}/dislike/",
+    response_model=CommentDislikeResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie or comment not found"}}
+    ),
+)
+async def dislike_comment(
+    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    comment = await get_comment_by_id(db=db, comment_id=comment_id)
+
+    if comment is None or comment.movie_id != movie.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment not found",
+        )
+
+    is_disliked = await comment_create_or_delete_reaction(
+        db=db, comment_id=comment_id, user_id=user.id, is_liked=False
+    )
+
+    await db.commit()
+
+    return {"is_disliked": is_disliked}
