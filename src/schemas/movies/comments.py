@@ -29,3 +29,7 @@ class CommentCreate(BaseModel):
     content: str = Field(min_length=1)
 
     model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class CommentLikeResponse(BaseModel):
+    is_liked: bool
