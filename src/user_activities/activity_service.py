@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import WebSocket, status, WebSocketDisconnect
 
 from database.enums.accounts import ActivitiesEnum
+from database.models.movies import CommentModel
 from schemas.accounts.activities import UserActivity
 from security.interface import JWTManagerInterface
 from user_activities.interfaces import (
@@ -19,12 +20,12 @@ class UserActivityService(UserActivityServiceInterface):
         repo: UserActivityRepositoryInterface,
         manager: WebSocketActivityManagerInterface,
         jwt_manager: JWTManagerInterface,
-    ):
+    ) -> None:
         self.repo = repo
         self.manager = manager
         self.jwt_manager = jwt_manager
 
-    async def process(self, websocket: WebSocket):
+    async def process(self, websocket: WebSocket) -> None:
         await websocket.accept()
 
         try:
@@ -100,3 +101,40 @@ class UserActivityService(UserActivityServiceInterface):
             )
             await self.manager.disconnect(websocket, user_data=disconnected_user_data)
             await self.repo.upsert_user_activity(disconnected_user_data)
+
+    async def notify_comment_reply(
+        self,
+        receiver_email: str,
+        from_user_id: int,
+        comment: CommentModel,
+        new_comment: CommentModel,
+    ) -> None:
+        await self.manager.send_personal_message(
+            message={
+                "event": "comment_reply",
+                "movie_id": comment.movie_id,
+                "parent_comment_id": comment.id,
+                "reply_id": new_comment.id,
+                "from_user_id": from_user_id,
+                "content": new_comment.content,
+                "created_at": new_comment.created_at.isoformat(),
+            },
+            email=receiver_email,
+        )
+
+    async def notify_comment_like(
+        self,
+        receiver_email: str,
+        from_user_id: int,
+        comment: CommentModel,
+    ) -> None:
+        await self.manager.send_personal_message(
+            message={
+                "event": "comment_like",
+                "movie_id": comment.movie_id,
+                "comment_id": comment.id,
+                "comment_preview": comment.content,
+                "from_user_id": from_user_id,
+            },
+            email=receiver_email,
+        )
