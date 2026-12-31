@@ -33,3 +33,7 @@ class CommentCreate(BaseModel):
 
 class CommentLikeResponse(BaseModel):
     is_liked: bool
+
+
+class CommentDislikeResponse(BaseModel):
+    is_disliked: bool
