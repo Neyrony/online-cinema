@@ -11,6 +11,7 @@ from crud.movies.comments import (
     create_comment_model,
     get_comment_by_id,
     delete_comment_model,
+    comment_create_or_delete_reaction,
 )
 from crud.movies.movies import get_movie_by_id
 from database.enums.accounts import UserGroupEnum
@@ -21,6 +22,7 @@ from schemas.movies.comments import (
     PaginatedCommentDetailed,
     CommentDetails,
     CommentCreate,
+    CommentLikeResponse,
 )
 
 router = APIRouter()
@@ -172,3 +174,38 @@ async def delete_comment(
     await db.commit()
 
     return {"message": "Comment has successfully been deleted"}
+
+
+@router.post(
+    "/movies/{movie_id}/comments/{comment_id}/like/",
+    response_model=CommentLikeResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie or comment not found"}}
+    ),
+)
+async def like_comment(
+    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    comment = await get_comment_by_id(db=db, comment_id=comment_id)
+
+    if comment is None or comment.movie_id != movie.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment not found",
+        )
+
+    is_liked = await comment_create_or_delete_reaction(
+        db=db, comment_id=comment_id, user_id=user.id, is_liked=True
+    )
+
+    await db.commit()
+
+    return {"is_liked": is_liked}
