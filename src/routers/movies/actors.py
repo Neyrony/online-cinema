@@ -9,7 +9,6 @@ from crud.movies.actors import (
     get_amount_of_actors,
     get_actor_by_name,
     create_actor_by_data,
-    get_actor_by_id,
     update_actor,
     delete_actor_model,
 )
@@ -22,6 +21,7 @@ from schemas.movies.actors import (
     ActorBase,
     ActorPartialUpdate,
 )
+from services.movies.actors import ActorGetOr404Dep
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
 
@@ -110,14 +110,7 @@ async def create_actor(db: SessionDep, actor_data: ActorBase):
         }
     ),
 )
-async def get_actor(db: SessionDep, actor_id: int):
-    actor = await get_actor_by_id(db=db, actor_id=actor_id)
-
-    if actor is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
-        )
-
+async def get_actor(actor: ActorGetOr404Dep):  # NOSONAR
     return actor
 
 
@@ -131,20 +124,13 @@ async def get_actor(db: SessionDep, actor_id: int):
         }
     ),
 )
-async def partially_update_actor(
-    db: SessionDep, actor_id: int, actor_data: ActorPartialUpdate
+async def partially_update_actor(  # NOSONAR
+    db: SessionDep, actor: ActorGetOr404Dep, actor_data: ActorPartialUpdate
 ):
-    actor = await get_actor_by_id(db=db, actor_id=actor_id)
-
-    if actor is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
-        )
-
     if actor_data.name is not None:
         actor_by_name = await get_actor_by_name(db=db, name=actor_data.name)
 
-        if actor_by_name is not None and actor_by_name.id != actor_id:
+        if actor_by_name is not None and actor_by_name.id != actor.id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Actor with this name already exists",
@@ -165,14 +151,7 @@ async def partially_update_actor(
         {404: {"description": "Actor not found"}}
     ),
 )
-async def delete_actor(db: SessionDep, actor_id: int):
-    actor = await get_actor_by_id(db=db, actor_id=actor_id)
-
-    if actor is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Actor not found"
-        )
-
+async def delete_actor(db: SessionDep, actor: ActorGetOr404Dep):  # NOSONAR
     await delete_actor_model(db=db, actor=actor)
 
     await db.commit()
