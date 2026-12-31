@@ -24,7 +24,7 @@ from database.models.movies import (
     users_favorite_movies_table,
     MovieReactionModel,
 )
-from schemas.movies.movies import MovieQueryParams
+from schemas.movies.movies import MovieQueryParams, MovieRateBase
 
 SORT_MAPPING = {
     "price": MovieModel.price,
@@ -275,3 +275,27 @@ async def movie_create_or_delete_reaction(
     db.add(movie_reaction)
 
     return True
+
+
+async def get_movie_rate_by_ids(
+    db: AsyncSession, movie_id: int, user_id: int
+) -> MovieRateModel | None:
+    return await db.get(MovieRateModel, (movie_id, user_id))
+
+
+async def movie_update_or_create_score(
+    db: AsyncSession, movie_id: int, user_id: int, movie_rate_data: MovieRateBase
+) -> MovieRateModel:
+    movie_rate = await get_movie_rate_by_ids(db, movie_id, user_id)
+
+    if movie_rate is None:
+        movie_rate = MovieRateModel(
+            **movie_rate_data.model_dump(), movie_id=movie_id, user_id=user_id
+        )
+        db.add(movie_rate)
+    else:
+        movie_rate.score = movie_rate_data.score
+
+    await db.flush()
+
+    return movie_rate
