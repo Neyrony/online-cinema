@@ -269,12 +269,9 @@ async def create_or_delete_like_or_dislike(
         movie_reaction.is_liked = is_liked
         return True
 
-    await db.execute(
-        insert(MovieReactionModel).values(
-            movie_id=movie_id, user_id=user_id, is_liked=is_liked
-        )
+    movie_reaction = MovieReactionModel(
+        movie_id=movie_id, user_id=user_id, is_liked=is_liked
     )
-
-    await db.flush()
+    db.add(movie_reaction)
 
     return True
