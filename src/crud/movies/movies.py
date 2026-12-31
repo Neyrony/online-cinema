@@ -252,7 +252,7 @@ async def delete_or_add_movie_favorite(
     return True
 
 
-async def create_or_delete_like_or_dislike(
+async def movie_create_or_delete_reaction(
     db: AsyncSession, movie_id: int, user_id: int, is_liked: bool
 ) -> bool:
     movie_reaction = await db.scalar(
