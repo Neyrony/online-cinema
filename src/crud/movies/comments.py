@@ -3,7 +3,7 @@ from typing import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database.models.movies import CommentModel
+from database.models.movies import CommentModel, CommentReactionModel
 from schemas.movies.comments import CommentCreate
 
 
@@ -58,3 +58,28 @@ async def create_comment_model(
 async def delete_comment_model(db: AsyncSession, comment: CommentModel) -> None:
     await db.delete(comment)
     await db.flush()
+
+
+async def comment_create_or_delete_reaction(
+    db: AsyncSession, user_id: int, comment_id: int, is_liked: bool
+) -> bool:
+    comment_reaction = await db.scalar(
+        select(CommentReactionModel).where(
+            CommentReactionModel.comment_id == comment_id,
+            CommentReactionModel.user_id == user_id,
+        )
+    )
+
+    if comment_reaction is not None:
+        if comment_reaction.is_liked == is_liked:
+            await db.delete(comment_reaction)
+            return False
+        comment_reaction.is_liked = is_liked
+        return True
+
+    comment_reaction = CommentReactionModel(
+        user_id=user_id, comment_id=comment_id, is_liked=is_liked
+    )
+    db.add(comment_reaction)
+
+    return True
