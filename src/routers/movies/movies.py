@@ -17,6 +17,7 @@ from crud.movies.movies import (
     delete_movie_model,
     delete_or_add_movie_favorite,
     movie_create_or_delete_reaction,
+    movie_update_or_create_score,
 )
 from pagination import PaginationDep
 from permissions.users import ModeratorUserHTTPDep, CommonUserHTTPDep
@@ -31,6 +32,8 @@ from schemas.movies.movies import (
     MovieFavoriteResponse,
     MovieLikeResponse,
     MovieDislikeResponse,
+    MovieRateResponse,
+    MovieRateBase,
 )
 from services.movies import get_items_and_missing_ids, paginated_movie_response
 
@@ -420,3 +423,33 @@ async def add_or_remove_movie_dislike(
     await db.commit()
 
     return {"is_disliked": is_disliked}
+
+
+@router.post(
+    "/movies/{movie_id}/rate/",
+    response_model=MovieRateResponse,
+    responses=dict[int | str, dict[str, Any]](
+        {404: {"description": "Movie not found"}}
+    ),
+)
+async def rate_movie(
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    movie_rate_data: MovieRateBase,
+    movie_id: int,
+):
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    movie_rate = await movie_update_or_create_score(
+        db=db, user_id=user.id, movie_id=movie_id, movie_rate_data=movie_rate_data
+    )
+
+    await db.commit()
+
+    return movie_rate
