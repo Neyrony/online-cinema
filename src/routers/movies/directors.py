@@ -6,7 +6,6 @@ from fastapi import APIRouter, HTTPException, status, Request
 from config.dependencies import SessionDep
 from crud.movies.directors import (
     delete_director_model,
-    get_director_by_id,
     update_director,
     get_director_by_name,
     create_director_by_data,
@@ -22,6 +21,7 @@ from schemas.movies.directors import (
     DirectorBase,
     PaginatedDirectorDetailed,
 )
+from services.movies.directors import DirectorGetOr404Dep
 
 router = APIRouter(dependencies=[ModeratorUserHTTPDep])
 
@@ -110,14 +110,7 @@ async def create_director(db: SessionDep, director_data: DirectorBase):
         }
     ),
 )
-async def get_director(db: SessionDep, director_id: int):
-    director = await get_director_by_id(db=db, director_id=director_id)
-
-    if director is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
-        )
-
+async def get_director(director: DirectorGetOr404Dep):  # NOSONAR
     return director
 
 
@@ -132,19 +125,14 @@ async def get_director(db: SessionDep, director_id: int):
     ),
 )
 async def partially_update_director(
-    db: SessionDep, director_id: int, director_data: DirectorPartialUpdate
+    db: SessionDep,
+    director: DirectorGetOr404Dep,
+    director_data: DirectorPartialUpdate,  # NOSONAR
 ):
-    director = await get_director_by_id(db=db, director_id=director_id)
-
-    if director is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
-        )
-
     if director_data.name is not None:
         director_by_name = await get_director_by_name(db=db, name=director_data.name)
 
-        if director_by_name is not None and director_by_name.id != director_id:
+        if director_by_name is not None and director_by_name.id != director.id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Director with this name already exists",
@@ -167,14 +155,7 @@ async def partially_update_director(
         {404: {"description": "Director not found"}}
     ),
 )
-async def delete_director(db: SessionDep, director_id: int):
-    director = await get_director_by_id(db=db, director_id=director_id)
-
-    if director is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Director not found"
-        )
-
+async def delete_director(db: SessionDep, director: DirectorGetOr404Dep):  # NOSONAR
     await delete_director_model(db=db, director=director)
 
     await db.commit()
