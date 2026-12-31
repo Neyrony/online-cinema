@@ -9,7 +9,6 @@ from crud.movies.genres import (
     get_amount_of_genres,
     get_genre_by_name,
     create_genre_by_data,
-    get_genre_by_id,
     update_genre,
     delete_genre_model,
 )
@@ -22,6 +21,7 @@ from schemas.movies.genres import (
     GenreBase,
     GenrePartialUpdate,
 )
+from services.movies.genres import GenreGetOr404Dep
 
 router = APIRouter()
 
@@ -111,18 +111,9 @@ async def create_genre(
     ),
     dependencies=[ModeratorUserHTTPDep],
 )
-async def get_genre(
-    db: SessionDep,
-    genre_id: int,
+async def get_genre(  # NOSONAR
+    genre: GenreGetOr404Dep,
 ):
-    genre = await get_genre_by_id(db=db, genre_id=genre_id)
-
-    if genre is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Genre not found",
-        )
-
     return genre
 
 
@@ -137,17 +128,9 @@ async def get_genre(
     ),
     dependencies=[ModeratorUserHTTPDep],
 )
-async def partially_update_genre(
-    db: SessionDep, genre_id: int, genre_data: GenrePartialUpdate
+async def partially_update_genre(  # NOSONAR
+    db: SessionDep, genre: GenreGetOr404Dep, genre_data: GenrePartialUpdate
 ):
-    genre = await get_genre_by_id(db=db, genre_id=genre_id)
-
-    if genre is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Genre not found",
-        )
-
     if genre_data.name is not None:
         genre_by_name = await get_genre_by_name(db=db, name=genre_data.name)
 
@@ -173,14 +156,7 @@ async def partially_update_genre(
     ),
     dependencies=[ModeratorUserHTTPDep],
 )
-async def delete_genre(db: SessionDep, genre_id: int):
-    genre = await get_genre_by_id(db=db, genre_id=genre_id)
-
-    if genre is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Genre not found"
-        )
-
+async def delete_genre(db: SessionDep, genre: GenreGetOr404Dep):  # NOSONAR
     await delete_genre_model(db=db, genre=genre)
 
     await db.commit()
