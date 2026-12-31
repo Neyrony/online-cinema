@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 
 from fastapi import WebSocket
 
+from database.models.movies import CommentModel
 from schemas.accounts.activities import UserActivity
 
 
@@ -91,5 +92,39 @@ class UserActivityServiceInterface(ABC):
 
         Args:
             websocket: The incoming WebSocket connection to process.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_comment_reply(
+        self,
+        receiver_email: str,
+        from_user_id: int,
+        comment: CommentModel,
+        new_comment: CommentModel,
+    ) -> None:
+        """Send a real-time notification when a user replies to a comment.
+
+        Args:
+            receiver_email: Email address identifying the target user's WebSocket.
+            from_user_id: ID of the user who created the reply.
+            comment: The parent comment that received the reply.
+            new_comment: The newly created reply comment.
+        """
+        pass
+
+    @abstractmethod
+    async def notify_comment_like(
+        self,
+        receiver_email: str,
+        from_user_id: int,
+        comment: CommentModel,
+    ) -> None:
+        """Send a real-time notification when a user likes a comment.
+
+        Args:
+            receiver_email: Email address identifying the target user's WebSocket.
+            from_user_id: ID of the user who liked the comment.
+            comment: The comment that received the like.
         """
         pass
