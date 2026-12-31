@@ -1,10 +1,16 @@
 import math
-from typing import Awaitable, Callable, Sequence
+from typing import Awaitable, Callable, Sequence, Annotated
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.movies.movies import get_movies_with_pagination, get_amount_of_movies
+from config.dependencies import SessionDep
+from crud.movies.movies import (
+    get_movies_with_pagination,
+    get_amount_of_movies,
+    get_movie_by_id,
+)
+from database.models.movies import MovieModel
 from pagination import BasePagination
 from schemas.movies.movies import MovieQueryParams, PaginatedMovieDetailed
 
@@ -70,3 +76,18 @@ async def paginated_movie_response(
         total_pages=total_pages,
         total_items=total_movies,
     )
+
+
+async def get_movie_or_404(db: SessionDep, movie_id: int) -> MovieModel:
+    movie = await get_movie_by_id(db=db, movie_id=movie_id)
+
+    if movie is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found",
+        )
+
+    return movie
+
+
+MovieGetOr404Dep = Annotated[MovieModel, Depends(get_movie_or_404)]
