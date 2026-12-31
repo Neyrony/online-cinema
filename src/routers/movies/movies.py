@@ -35,7 +35,11 @@ from schemas.movies.movies import (
     MovieRateResponse,
     MovieRateBase,
 )
-from services.movies.movies import get_items_and_missing_ids, paginated_movie_response
+from services.movies.movies import (
+    get_items_and_missing_ids,
+    paginated_movie_response,
+    MovieGetOr404Dep,
+)
 
 router = APIRouter()
 
@@ -91,17 +95,9 @@ async def get_favorite_movies_paginated_list(
         {404: {"description": "Movie not found"}}
     ),
 )
-async def add_or_remove_movie_favorite(
-    db: SessionDep, movie_id: int, user: CommonUserHTTPDep
+async def add_or_remove_movie_favorite(  # NOSONAR
+    db: SessionDep, movie: MovieGetOr404Dep, user: CommonUserHTTPDep
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
     is_favorite = await delete_or_add_movie_favorite(
         db=db, movie_id=movie.id, user_id=user.id
     )
@@ -356,17 +352,10 @@ async def partially_update_movie(
     ),
     dependencies=[ModeratorUserHTTPDep],
 )
-async def delete_movie(
+async def delete_movie(  # NOSONAR
     db: SessionDep,
-    movie_id: int,
+    movie: MovieGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
-        )
-
     await delete_movie_model(db=db, movie=movie)
     await db.commit()
 
@@ -380,16 +369,9 @@ async def delete_movie(
         {404: {"description": "Movie not found"}}
     ),
 )
-async def add_or_remove_movie_like(
-    db: SessionDep, movie_id: int, user: CommonUserHTTPDep
+async def add_or_remove_movie_like(  # NOSONAR
+    db: SessionDep, movie: MovieGetOr404Dep, user: CommonUserHTTPDep
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
-        )
-
     is_liked = await movie_create_or_delete_reaction(
         db=db, movie_id=movie.id, user_id=user.id, is_liked=True
     )
@@ -406,16 +388,9 @@ async def add_or_remove_movie_like(
         {404: {"description": "Movie not found"}}
     ),
 )
-async def add_or_remove_movie_dislike(
-    db: SessionDep, movie_id: int, user: CommonUserHTTPDep
+async def add_or_remove_movie_dislike(  # NOSONAR
+    db: SessionDep, movie: MovieGetOr404Dep, user: CommonUserHTTPDep
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Movie not found"
-        )
-
     is_disliked = await movie_create_or_delete_reaction(
         db=db, movie_id=movie.id, user_id=user.id, is_liked=False
     )
@@ -426,28 +401,20 @@ async def add_or_remove_movie_dislike(
 
 
 @router.post(
-    "/movies/{movie_id}/rate/",
+    "/{movie_id}/rate/",
     response_model=MovieRateResponse,
     responses=dict[int | str, dict[str, Any]](
         {404: {"description": "Movie not found"}}
     ),
 )
-async def rate_movie(
+async def rate_movie(  # NOSONAR
     db: SessionDep,
     user: CommonUserHTTPDep,
     movie_rate_data: MovieRateBase,
-    movie_id: int,
+    movie: MovieGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
     movie_rate = await movie_update_or_create_score(
-        db=db, user_id=user.id, movie_id=movie_id, movie_rate_data=movie_rate_data
+        db=db, user_id=user.id, movie_id=movie.id, movie_rate_data=movie_rate_data
     )
 
     await db.commit()
