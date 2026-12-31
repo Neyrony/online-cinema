@@ -9,11 +9,9 @@ from crud.movies.comments import (
     get_comments_with_pagination,
     get_amount_of_comments,
     create_comment_model,
-    get_comment_by_id,
     delete_comment_model,
     comment_create_or_delete_reaction,
 )
-from crud.movies.movies import get_movie_by_id
 from database.enums.accounts import UserGroupEnum
 from pagination import PaginationDep
 from permissions.users import CommonUserHTTPDep
@@ -25,6 +23,8 @@ from schemas.movies.comments import (
     CommentDislikeResponse,
     CommentLikeResponse,
 )
+from services.movies.comments import CommentGetOr404Dep
+from services.movies.movies import MovieGetOr404Dep
 
 router = APIRouter()
 
@@ -38,17 +38,12 @@ router = APIRouter()
         }
     ),
 )
-async def get_movie_comments_paginated_list(
-    db: SessionDep, movie_id: int, pagination: PaginationDep, request: Request
+async def get_movie_comments_paginated_list(  # NOSONAR
+    db: SessionDep,
+    movie: MovieGetOr404Dep,
+    pagination: PaginationDep,
+    request: Request,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
     comments = await get_comments_with_pagination(
         db=db,
         skip=(pagination.page - 1) * pagination.per_page,
@@ -101,20 +96,12 @@ async def get_movie_comments_paginated_list(
         {404: {"description": "Movie not found"}}
     ),
 )
-async def create_comment(
+async def create_comment(  # NOSONAR
     db: SessionDep,
     user: CommonUserHTTPDep,
     comment_data: CommentCreate,
-    movie_id: int,
+    movie: MovieGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
     comment = await create_comment_model(
         db=db, comment_data=comment_data, movie_id=movie.id, user_id=user.id
     )
@@ -137,25 +124,11 @@ async def create_comment(
         }
     ),
 )
-async def delete_comment(
-    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+async def delete_comment(  # NOSONAR
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    comment: CommentGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
-    comment = await get_comment_by_id(db=db, comment_id=comment_id)
-
-    if comment is None or comment.movie_id != movie.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Comment not found",
-        )
-
     if comment.user_id != user.id:
         user_group = await get_user_group_by_id(db=db, group_id=user.group_id)
 
@@ -184,27 +157,13 @@ async def delete_comment(
         {404: {"description": "Movie or comment not found"}}
     ),
 )
-async def like_comment(
-    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+async def like_comment(  # NOSONAR
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    comment: CommentGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
-    comment = await get_comment_by_id(db=db, comment_id=comment_id)
-
-    if comment is None or comment.movie_id != movie.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Comment not found",
-        )
-
     is_liked = await comment_create_or_delete_reaction(
-        db=db, comment_id=comment_id, user_id=user.id, is_liked=True
+        db=db, comment_id=comment.id, user_id=user.id, is_liked=True
     )
 
     await db.commit()
@@ -219,27 +178,13 @@ async def like_comment(
         {404: {"description": "Movie or comment not found"}}
     ),
 )
-async def dislike_comment(
-    db: SessionDep, user: CommonUserHTTPDep, movie_id: int, comment_id: int
+async def dislike_comment(  # NOSONAR
+    db: SessionDep,
+    user: CommonUserHTTPDep,
+    comment: CommentGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
-    comment = await get_comment_by_id(db=db, comment_id=comment_id)
-
-    if comment is None or comment.movie_id != movie.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Comment not found",
-        )
-
     is_disliked = await comment_create_or_delete_reaction(
-        db=db, comment_id=comment_id, user_id=user.id, is_liked=False
+        db=db, comment_id=comment.id, user_id=user.id, is_liked=False
     )
 
     await db.commit()
@@ -255,35 +200,18 @@ async def dislike_comment(
         {404: {"description": "Movie or comment not found"}}
     ),
 )
-async def reply_comment(
+async def reply_comment(  # NOSONAR
     db: SessionDep,
     user: CommonUserHTTPDep,
     comment_data: CommentCreate,
-    movie_id: int,
-    comment_id: int,
+    comment: CommentGetOr404Dep,
 ):
-    movie = await get_movie_by_id(db=db, movie_id=movie_id)
-
-    if movie is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found",
-        )
-
-    comment = await get_comment_by_id(db=db, comment_id=comment_id)
-
-    if comment is None or comment.movie_id != movie.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Comment not found",
-        )
-
     new_comment = await create_comment_model(
         db=db,
         comment_data=comment_data,
-        movie_id=movie.id,
+        movie_id=comment.movie_id,
         user_id=user.id,
-        parent_id=comment_id,
+        parent_id=comment.id,
     )
 
     await db.commit()
