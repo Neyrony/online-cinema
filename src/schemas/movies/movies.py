@@ -140,3 +140,11 @@ class MovieLikeResponse(BaseModel):
 
 class MovieDislikeResponse(BaseModel):
     is_disliked: bool
+
+
+class MovieRateBase(BaseModel):
+    score: int = Field(ge=1, le=10)
+
+
+class MovieRateResponse(MovieRateBase):
+    movie_id: int
