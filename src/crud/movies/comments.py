@@ -34,6 +34,13 @@ async def get_comment_by_id(db: AsyncSession, comment_id: int) -> CommentModel |
     return await db.get(CommentModel, comment_id)
 
 
+async def fetch_comment_user_field(
+    db: AsyncSession, comment: CommentModel
+) -> CommentModel:
+    await db.refresh(comment, attribute_names=["user"])
+    return comment
+
+
 async def create_comment_model(
     db: AsyncSession,
     comment_data: CommentCreate,
