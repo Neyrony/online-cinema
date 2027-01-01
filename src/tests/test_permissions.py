@@ -7,6 +7,7 @@ from database.enums.accounts import UserGroupEnum
 from tests.test_data import (
     ACCOUNTS_URL,
     AUTH_DATA_ACTIVE_USER,
+    GENRES_URL,
 )
 
 USER_ENDPOINTS = [
@@ -16,12 +17,14 @@ USER_ENDPOINTS = [
     ("GET", ACCOUNTS_URL + "/me/"),
     ("GET", ACCOUNTS_URL + "/me/profile/"),
     ("PATCH", ACCOUNTS_URL + "/me/profile/"),
-    ("GET", ACCOUNTS_URL + "/admin/users/"),
-    ("PATCH", ACCOUNTS_URL + "/admin/users/1/group/"),
-    ("PATCH", ACCOUNTS_URL + "/admin/users/1/activate/"),
 ]
 
-MODERATOR_ENDPOINTS = []
+MODERATOR_ENDPOINTS = [
+    ("POST", GENRES_URL + "/"),
+    ("GET", GENRES_URL + "/1/"),
+    ("PATCH", GENRES_URL + "/1/"),
+    ("DELETE", GENRES_URL + "/1/"),
+]
 
 ADMIN_ENDPOINTS = [
     ("GET", ACCOUNTS_URL + "/admin/users/"),
@@ -36,6 +39,25 @@ async def test_authentication_required(
 ) -> None:
     response = await test_client.request(method, url)
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "url"), MODERATOR_ENDPOINTS)
+async def test_moderator_required(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    method: str,
+    url: str,
+) -> None:
+    await create_test_user(data=AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.USER)
+    user_access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))[
+        "access_token"
+    ]
+
+    response = await test_client.request(
+        method, url, headers={"Authorization": f"Bearer {user_access_token}"}
+    )
+    assert response.status_code == 403
 
 
 @pytest.mark.parametrize(("method", "url"), ADMIN_ENDPOINTS)
