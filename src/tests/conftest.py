@@ -20,6 +20,7 @@ from database.models.base import Base
 from database.models.movies import (
     GenreModel,
     StarModel,
+    DirectorModel,
 )
 from database.session import AsyncSession
 from main import app
@@ -151,3 +152,17 @@ async def create_test_actor(
         return actor
 
     return test_actor
+
+
+@pytest_asyncio.fixture
+async def create_test_director(
+    test_session,
+) -> Callable:
+    async def test_director(data: dict) -> DirectorModel:
+        director = DirectorModel(**data)
+        test_session.add(director)
+        await test_session.commit()
+
+        return director
+
+    return test_director
