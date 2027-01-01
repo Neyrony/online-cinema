@@ -21,5 +21,8 @@ PROFILE_DATA = {
     "info": "Test info",
 }
 
+GENRE_DATA = {"name": "Drama"}
+
 ACCOUNTS_URL = f"{api_version_prefix}/accounts"
 ACTIVITIES_URL = api_version_prefix
+GENRES_URL = f"{api_version_prefix}/genres"
