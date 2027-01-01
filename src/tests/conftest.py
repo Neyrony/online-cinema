@@ -17,6 +17,7 @@ from config.settings import settings
 from database.enums.accounts import UserGroupEnum
 from database.models.accounts import GroupModel, UserModel
 from database.models.base import Base
+from database.models.movies import GenreModel
 from database.session import AsyncSession
 from main import app
 from tests.test_data import ACCOUNTS_URL
@@ -119,3 +120,16 @@ async def test_login(
         return response.json()
 
     return auth_tokens
+
+
+@pytest_asyncio.fixture
+async def create_test_genre(test_session):
+    async def test_genre(data: dict) -> GenreModel:
+        genre = GenreModel(**data)
+        test_session.add(genre)
+        await test_session.commit()
+
+        return genre
+
+    return test_genre
+
