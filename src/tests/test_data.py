@@ -27,8 +27,11 @@ ACTOR_DATA = {"name": "John Doe"}
 
 DIRECTOR_DATA = {"name": "Bob Green"}
 
+CERTIFICATION_DATA = {"name": "R"}
+
 ACCOUNTS_URL = f"{api_version_prefix}/accounts"
 ACTIVITIES_URL = api_version_prefix
 GENRES_URL = f"{api_version_prefix}/genres"
 ACTORS_URL = f"{api_version_prefix}/actors"
 DIRECTORS_URL = f"{api_version_prefix}/directors"
+CERTIFICATIONS_URL = f"{api_version_prefix}/certifications"
