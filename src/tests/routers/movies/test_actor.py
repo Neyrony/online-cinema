@@ -200,3 +200,42 @@ async def test_actor_partial_update_conflict(
     )
 
     assert response.status_code == 409
+
+
+async def test_delete_actor_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_actor: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    actor = await create_test_actor(ACTOR_DATA)
+
+    response = await test_client.delete(
+        ACTORS_URL + f"/{actor.id}/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    actor = await test_session.get(StarModel, actor.id, populate_existing=True)
+
+    assert actor is None
+
+
+async def test_delete_actor_not_exist(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.delete(
+        ACTORS_URL + "/999/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
