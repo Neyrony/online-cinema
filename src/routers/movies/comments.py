@@ -213,6 +213,7 @@ async def reply_comment(  # NOSONAR
     user: CommonUserHTTPDep,
     comment_data: CommentCreate,
     comment: CommentGetOr404Dep,
+    ws_service: WSServiceHTTPDep,
 ):
     new_comment = await create_comment_model(
         db=db,
@@ -223,5 +224,14 @@ async def reply_comment(  # NOSONAR
     )
 
     await db.commit()
+
+    if comment.user_id != user.id:
+        comment = await fetch_comment_user_field(db=db, comment=comment)
+        await ws_service.notify_comment_reply(
+            receiver_email=comment.user.email,
+            comment=comment,
+            new_comment=new_comment,
+            from_user_id=user.id,
+        )
 
     return new_comment
