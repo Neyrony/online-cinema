@@ -120,3 +120,109 @@ async def test_genre_get_not_found(
     )
 
     assert response.status_code == 404
+
+
+async def test_genre_partial_update_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_genre: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    genre = await create_test_genre(GENRE_DATA)
+
+    update_data = {"name": "New name"}
+    response = await test_client.patch(
+        GENRES_URL + f"/{genre.id}/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    genre = await test_session.get(GenreModel, genre.id, populate_existing=True)
+
+    assert response.json()["name"] == update_data["name"]
+    assert genre is not None
+    assert genre.name == update_data["name"]
+
+
+async def test_genre_patch_not_found(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    update_data = {"name": "New name"}
+
+    response = await test_client.patch(
+        GENRES_URL + "/999/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+async def test_genre_partial_update_conflict(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_genre: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    genre = await create_test_genre(GENRE_DATA)
+
+    update_data = {"name": "New name"}
+    await create_test_genre(update_data)
+
+    response = await test_client.patch(
+        GENRES_URL + f"/{genre.id}/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 409
+
+
+async def test_delete_genre_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_genre: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    genre = await create_test_genre(GENRE_DATA)
+
+    response = await test_client.delete(
+        GENRES_URL + f"/{genre.id}/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    genre = await test_session.get(GenreModel, genre.id, populate_existing=True)
+
+    assert genre is None
+
+
+async def test_delete_genre_not_exist(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.delete(
+        GENRES_URL + "/999/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
