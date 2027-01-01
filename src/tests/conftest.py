@@ -123,7 +123,9 @@ async def test_login(
 
 
 @pytest_asyncio.fixture
-async def create_test_genre(test_session):
+async def create_test_genre(
+    test_session,
+) -> Callable:
     async def test_genre(data: dict) -> GenreModel:
         genre = GenreModel(**data)
         test_session.add(genre)
@@ -132,4 +134,3 @@ async def create_test_genre(test_session):
         return genre
 
     return test_genre
-
