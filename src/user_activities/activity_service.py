@@ -133,7 +133,7 @@ class UserActivityService(UserActivityServiceInterface):
                 "event": "comment_like",
                 "movie_id": comment.movie_id,
                 "comment_id": comment.id,
-                "comment_preview": comment.content,
+                "comment_preview": comment.content[:50],
                 "from_user_id": from_user_id,
             },
             email=receiver_email,
