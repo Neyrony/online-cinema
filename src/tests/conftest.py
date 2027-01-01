@@ -22,6 +22,7 @@ from database.models.movies import (
     StarModel,
     DirectorModel,
     CertificationModel,
+    MovieModel,
 )
 from database.session import AsyncSession
 from main import app
@@ -181,3 +182,17 @@ async def create_test_certification(
         return certification
 
     return test_certification
+
+
+@pytest_asyncio.fixture
+async def create_test_movie(
+    test_session,
+) -> Callable:
+    async def test_movie(data: dict) -> MovieModel:
+        movie = MovieModel(**data)
+        test_session.add(movie)
+        await test_session.commit()
+
+        return movie
+
+    return test_movie
