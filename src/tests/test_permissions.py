@@ -10,6 +10,7 @@ from tests.test_data import (
     GENRES_URL,
     ACTORS_URL,
     DIRECTORS_URL,
+    CERTIFICATIONS_URL,
 )
 
 USER_ENDPOINTS = [
@@ -36,6 +37,11 @@ MODERATOR_ENDPOINTS = [
     ("GET", DIRECTORS_URL + "/1/"),
     ("PATCH", DIRECTORS_URL + "/1/"),
     ("DELETE", DIRECTORS_URL + "/1/"),
+    ("GET", CERTIFICATIONS_URL + "/"),
+    ("POST", CERTIFICATIONS_URL + "/"),
+    ("GET", CERTIFICATIONS_URL + "/1/"),
+    ("PATCH", CERTIFICATIONS_URL + "/1/"),
+    ("DELETE", CERTIFICATIONS_URL + "/1/"),
 ]
 
 ADMIN_ENDPOINTS = [
