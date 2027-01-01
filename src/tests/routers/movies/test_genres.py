@@ -1,14 +1,17 @@
 from typing import Callable
 
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.test_data import GENRE_DATA, GENRES_URL
+from database.enums.accounts import UserGroupEnum
+from database.models.movies import GenreModel
+from tests.test_data import GENRE_DATA, GENRES_URL, AUTH_DATA_ACTIVE_USER
 
 
 async def test_genre_list_success(
     test_client: AsyncClient,
     create_test_genre: Callable,
-):
+) -> None:
     genre = await create_test_genre(GENRE_DATA)
     response = await test_client.get(GENRES_URL + "/")
 
@@ -28,7 +31,53 @@ async def test_genre_list_success(
 
 async def test_genre_list_empty(
     test_client: AsyncClient,
-):
+) -> None:
     response = await test_client.get(GENRES_URL + "/")
 
     assert response.status_code == 404
+
+
+async def test_genre_create_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.post(
+        GENRES_URL + "/",
+        json=GENRE_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 201
+
+    genre = await test_session.get(GenreModel, response.json()["id"])
+
+    assert genre is not None
+    assert genre.name == GENRE_DATA["name"]
+
+
+async def test_genre_create_conflict(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    await test_client.post(
+        GENRES_URL + "/",
+        json=GENRE_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    response = await test_client.post(
+        GENRES_URL + "/",
+        json=GENRE_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 409
