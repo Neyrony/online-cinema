@@ -1,8 +1,10 @@
 from typing import Callable
 
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.enums.accounts import UserGroupEnum
+from database.models.movies import DirectorModel
 from tests.test_data import AUTH_DATA_ACTIVE_USER, DIRECTOR_DATA, DIRECTORS_URL
 
 
@@ -46,3 +48,49 @@ async def test_director_list_empty(
     )
 
     assert response.status_code == 404
+
+
+async def test_director_create_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.post(
+        DIRECTORS_URL + "/",
+        json=DIRECTOR_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 201
+
+    director = await test_session.get(DirectorModel, response.json()["id"])
+
+    assert director is not None
+    assert director.name == DIRECTOR_DATA["name"]
+
+
+async def test_director_create_conflict(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    await test_client.post(
+        DIRECTORS_URL + "/",
+        json=DIRECTOR_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    response = await test_client.post(
+        DIRECTORS_URL + "/",
+        json=DIRECTOR_DATA,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 409
