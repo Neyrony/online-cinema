@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
 
-from config.dependencies import SessionDep
+from config.dependencies import SessionDep, WSServiceHTTPDep
 from crud.accounts.users import get_user_group_by_id
 from crud.movies.comments import (
     get_comments_with_pagination,
@@ -11,6 +11,7 @@ from crud.movies.comments import (
     create_comment_model,
     delete_comment_model,
     comment_create_or_delete_reaction,
+    fetch_comment_user_field,
 )
 from database.enums.accounts import UserGroupEnum
 from pagination import PaginationDep
@@ -161,12 +162,19 @@ async def like_comment(  # NOSONAR
     db: SessionDep,
     user: CommonUserHTTPDep,
     comment: CommentGetOr404Dep,
+    ws_service: WSServiceHTTPDep,
 ):
     is_liked = await comment_create_or_delete_reaction(
         db=db, comment_id=comment.id, user_id=user.id, is_liked=True
     )
 
     await db.commit()
+
+    if user.id != comment.user_id and is_liked:
+        comment = await fetch_comment_user_field(db=db, comment=comment)
+        await ws_service.notify_comment_like(
+            receiver_email=comment.user.email, comment=comment, from_user_id=user.id
+        )
 
     return {"is_liked": is_liked}
 
