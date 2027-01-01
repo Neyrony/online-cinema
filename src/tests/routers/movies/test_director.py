@@ -202,3 +202,44 @@ async def test_director_partial_update_conflict(
     )
 
     assert response.status_code == 409
+
+
+async def test_delete_director_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_director: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    director = await create_test_director(DIRECTOR_DATA)
+
+    response = await test_client.delete(
+        DIRECTORS_URL + f"/{director.id}/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    director = await test_session.get(
+        DirectorModel, director.id, populate_existing=True
+    )
+
+    assert director is None
+
+
+async def test_delete_director_not_exist(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.delete(
+        DIRECTORS_URL + "/999/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
