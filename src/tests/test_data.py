@@ -33,6 +33,7 @@ MOVIE_DATA = {
     "name": "Spider man",
     "year": 2026,
     "time": 148,
+    "imdb": 9.8,
     "description": "Very cool film",
     "price": "10.2",
 }
