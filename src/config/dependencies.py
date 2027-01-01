@@ -89,3 +89,12 @@ def get_ws_activity_service(websocket: WebSocket) -> UserActivityServiceInterfac
 
 
 WSServiceDep = Annotated[UserActivityServiceInterface, Depends(get_ws_activity_service)]
+
+
+def get_ws_activity_service_http(request: Request) -> UserActivityServiceInterface:
+    return request.app.state.activity_service
+
+
+WSServiceHTTPDep = Annotated[
+    UserActivityServiceInterface, Depends(get_ws_activity_service_http)
+]
