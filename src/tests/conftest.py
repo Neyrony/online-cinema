@@ -17,7 +17,10 @@ from config.settings import settings
 from database.enums.accounts import UserGroupEnum
 from database.models.accounts import GroupModel, UserModel
 from database.models.base import Base
-from database.models.movies import GenreModel
+from database.models.movies import (
+    GenreModel,
+    StarModel,
+)
 from database.session import AsyncSession
 from main import app
 from tests.test_data import ACCOUNTS_URL
@@ -134,3 +137,17 @@ async def create_test_genre(
         return genre
 
     return test_genre
+
+
+@pytest_asyncio.fixture
+async def create_test_actor(
+    test_session,
+) -> Callable:
+    async def test_actor(data: dict) -> StarModel:
+        actor = StarModel(**data)
+        test_session.add(actor)
+        await test_session.commit()
+
+        return actor
+
+    return test_actor
