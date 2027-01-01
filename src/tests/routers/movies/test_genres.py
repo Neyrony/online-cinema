@@ -81,3 +81,42 @@ async def test_genre_create_conflict(
     )
 
     assert response.status_code == 409
+
+
+async def test_genre_get_success(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_genre: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    genre = await create_test_genre(GENRE_DATA)
+
+    response = await test_client.get(
+        GENRES_URL + f"/{genre.id}/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    response_data = response.json()
+
+    assert response_data["id"] == genre.id
+    assert response_data["name"] == genre.name
+
+
+async def test_genre_get_not_found(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.get(
+        GENRES_URL + "/999/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
