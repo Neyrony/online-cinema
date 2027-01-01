@@ -21,6 +21,7 @@ from database.models.movies import (
     GenreModel,
     StarModel,
     DirectorModel,
+    CertificationModel,
 )
 from database.session import AsyncSession
 from main import app
@@ -166,3 +167,17 @@ async def create_test_director(
         return director
 
     return test_director
+
+
+@pytest_asyncio.fixture
+async def create_test_certification(
+    test_session,
+) -> Callable:
+    async def test_certification(data: dict) -> CertificationModel:
+        certification = CertificationModel(**data)
+        test_session.add(certification)
+        await test_session.commit()
+
+        return certification
+
+    return test_certification
