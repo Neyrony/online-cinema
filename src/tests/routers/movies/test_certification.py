@@ -137,3 +137,72 @@ async def test_certification_get_not_found(
     )
 
     assert response.status_code == 404
+
+
+async def test_certification_partial_update_success(
+    test_session: AsyncSession,
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_certification: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    certification = await create_test_certification(CERTIFICATION_DATA)
+
+    update_data = {"name": "New name"}
+    response = await test_client.patch(
+        CERTIFICATIONS_URL + f"/{certification.id}/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    certification = await test_session.get(
+        CertificationModel, certification.id, populate_existing=True
+    )
+
+    assert response.json()["name"] == update_data["name"]
+    assert certification is not None
+    assert certification.name == update_data["name"]
+
+
+async def test_certification_patch_not_found(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    update_data = {"name": "New name"}
+
+    response = await test_client.patch(
+        CERTIFICATIONS_URL + "/999/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+async def test_certification_partial_update_conflict(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_certification: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    certification = await create_test_certification(CERTIFICATION_DATA)
+
+    update_data = {"name": "New name"}
+    await create_test_certification(update_data)
+
+    response = await test_client.patch(
+        CERTIFICATIONS_URL + f"/{certification.id}/",
+        json=update_data,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 409
