@@ -94,3 +94,42 @@ async def test_actor_create_conflict(
     )
 
     assert response.status_code == 409
+
+
+async def test_actor_get_success(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+    create_test_actor: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+    actor = await create_test_actor(ACTOR_DATA)
+
+    response = await test_client.get(
+        ACTORS_URL + f"/{actor.id}/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 200
+
+    response_data = response.json()
+
+    assert response_data["id"] == actor.id
+    assert response_data["name"] == actor.name
+
+
+async def test_actor_get_not_found(
+    test_client: AsyncClient,
+    create_test_user: Callable,
+    test_login: Callable,
+) -> None:
+    await create_test_user(AUTH_DATA_ACTIVE_USER, group_name=UserGroupEnum.MODERATOR)
+    access_token = (await test_login(auth_data=AUTH_DATA_ACTIVE_USER))["access_token"]
+
+    response = await test_client.get(
+        ACTORS_URL + "/999/",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    assert response.status_code == 404
